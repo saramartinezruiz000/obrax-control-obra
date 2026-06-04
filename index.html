@@ -1,0 +1,3502 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Obrax - PWA de Control de Obra y Rendimientos</title>
+  
+  <!-- PWA Basic Meta & Manifest Data URI -->
+  <meta name="theme-color" content="#1E3A8A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href='data:application/manifest+json,{"name":"Obrax","short_name":"Obrax","start_url":".","display":"standalone","background_color":"#F3F4F6","theme_color":"#1E3A8A","icons":[{"src":"https://images.unsplash.com/photo-1572025442646-866d16c84a54?auto=format&fit=crop&w=192&q=80","sizes":"192x192","type":"image/png"}]}'>
+  
+  <!-- Google Fonts: Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN & Config -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'sans-serif'],
+          },
+          colors: {
+            primary: {
+              DEFAULT: '#1E3A8A', // Azul Naval
+              dark: '#152E6F',
+              light: '#3B82F6',
+            },
+            accent: {
+              DEFAULT: '#F59E0B', // Amarillo Obra
+              dark: '#D97706',
+              light: '#FBBF24',
+            },
+            cement: '#F3F4F6', // Gris Cemento
+            'slate-350': '#CBD5E1', // Bordes legibles
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Styles for Transitions and Toast -->
+  <style>
+    body {
+      background-color: #F3F4F6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 380px;
+      width: 100%;
+    }
+    .toast {
+      animation: slideIn 0.3s ease forwards;
+    }
+    @keyframes slideIn {
+      from {
+        transform: translateY(100px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+    @keyframes slideInLeft {
+      from {
+        transform: translateX(-120%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    .animate-slide-in-left {
+      animation: slideInLeft 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-cement text-slate-800 antialiased font-sans min-h-screen flex flex-col">
+
+  <!-- Navbar Global -->
+  <nav id="global-navbar" class="sticky top-0 z-50 bg-primary text-white shadow-md hidden">
+    <div class="max-w-8xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between">
+      
+      <!-- Left side: Hamburger button + Logo -->
+      <div class="flex items-center space-x-3.5">
+        <button onclick="toggleSidebar(true)" class="md:hidden text-white hover:bg-primary-dark p-2 rounded-xl transition-all" title="Abrir Menú">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        
+        <div class="flex items-center space-x-2.5 cursor-pointer" onclick="resetToHome()">
+          <div class="bg-white p-1 rounded-xl shadow-md flex items-center justify-center overflow-hidden h-9 px-2">
+            <img src="logo_obrax_transparent.png" alt="Obrax Logo" class="h-full object-contain">
+          </div>
+        </div>
+      </div>
+
+      <!-- Center/Right: Simulación de Roles + Conectividad + Reiniciar -->
+      <div class="flex items-center space-x-3.5">
+        
+        <!-- Dev Simulator Panel Accordion (Dropdown) -->
+        <details class="group bg-primary-dark/85 rounded-xl border border-primary-dark transition-all duration-300 open:ring-1 open:ring-accent/30 text-slate-200">
+          <summary class="flex items-center justify-between gap-2 px-3 py-1.5 cursor-pointer list-none select-none text-[10px] font-bold uppercase tracking-wider hover:text-white">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="terminal" class="w-3.5 h-3.5 text-accent"></i>
+              <span class="hidden sm:inline">Simulador Dev</span>
+            </div>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-300 group-open:rotate-180"></i>
+          </summary>
+          <div class="p-2 border-t border-primary-dark/60 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 absolute bg-primary border border-slate-700/60 rounded-xl mt-1 right-4 sm:right-auto z-[60] shadow-2xl">
+            <!-- Dropdown de Rol -->
+            <div class="flex items-center space-x-1.5 px-1 py-0.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-accent"></i>
+              <select id="sim-role" onchange="onRoleChange(this.value)" class="bg-primary-dark border border-slate-700/60 rounded-lg text-[10px] px-2 py-1 text-white focus:outline-none focus:border-accent font-semibold">
+                <option value="SUPERADMIN">Propietario (SuperAdmin)</option>
+                <option value="ADMIN">Empresa Admin</option>
+                <option value="GERENTE">Gerente de Proyecto</option>
+              </select>
+            </div>
+
+            <!-- Dropdown de Empresa Activa (Solo para Admin y Gerente) -->
+            <div id="sim-empresa-container" class="flex items-center space-x-1.5 px-1 py-0.5 border-l border-slate-700 hidden">
+              <i data-lucide="building-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <select id="sim-empresa" onchange="onEmpresaChange(this.value)" class="bg-primary-dark border border-slate-700/60 rounded-lg text-[10px] px-2 py-1 text-white focus:outline-none focus:border-emerald-500 font-semibold max-w-[130px]">
+                <!-- Se llena dinámicamente -->
+              </select>
+            </div>
+
+            <!-- Dropdown de Operador Gerente (Solo para Rol Gerente) -->
+            <div id="sim-gerente-container" class="flex items-center space-x-1.5 px-1 py-0.5 border-l border-slate-700 hidden">
+              <i data-lucide="user" class="w-3.5 h-3.5 text-amber-400"></i>
+              <select id="sim-gerente" onchange="onGerenteChange(this.value)" class="bg-primary-dark border border-slate-700/60 rounded-lg text-[10px] px-2 py-1 text-white focus:outline-none focus:border-amber-500 font-semibold max-w-[110px]">
+                <!-- Se llena dinámicamente -->
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <!-- Botón Reiniciar App -->
+        <button onclick="reiniciarAplicacion()" class="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl border border-white/20 text-white bg-white/5 hover:bg-white/10 transition-all text-xs font-bold" title="Reiniciar aplicación y buscar actualizaciones">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Reiniciar</span>
+        </button>
+
+        <!-- Botón Toggle de Conectividad -->
+        <button id="toggle-online" onclick="toggleOnlineState()" class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl border border-emerald-500/30 text-emerald-400 bg-emerald-950/20 hover:bg-emerald-950/40 transition-all text-xs font-bold" title="Alternar conectividad">
+          <span class="relative flex h-2 w-2">
+            <span id="online-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="online-dot" class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span id="online-text" class="hidden sm:inline">En Línea</span>
+        </button>
+
+        <!-- Indicador de Cola Offline -->
+        <div id="offline-queue-badge" class="flex items-center space-x-1 bg-safety-orange/10 border border-safety-orange/30 px-2.5 py-1.5 rounded-xl text-safety-orange hidden animate-pulse">
+          <i data-lucide="cloud-off" class="w-3.5 h-3.5"></i>
+          <span id="offline-queue-count" class="text-xs font-extrabold">0</span>
+        </div>
+
+      </div>
+
+    </div>
+  </nav>
+
+  <!-- Contenedor Principal con Sidebar y Main Content -->
+  <div id="app-layout" class="flex flex-1 relative hidden">
+    
+    <!-- Sidebar Izquierdo -->
+    <aside id="global-sidebar" class="bg-white border-r border-slate-200 w-64 shrink-0 transition-transform duration-300 md:translate-x-0 md:static fixed inset-y-0 left-0 z-40 transform -translate-x-full md:block shadow-lg md:shadow-none">
+      <!-- Se inyecta dinámicamente en renderSidebar() -->
+    </aside>
+
+    <!-- Overlay para cerrar sidebar en móvil -->
+    <div id="sidebar-overlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/40 z-30 hidden md:hidden"></div>
+
+    <!-- Main Content Area -->
+    <div class="flex-grow flex flex-col min-w-0">
+      
+      <!-- Banner de Advertencia Empresa Inactiva -->
+      <div id="inactive-company-banner" class="max-w-7xl mx-auto px-4 md:px-8 mt-4 w-full hidden">
+        <div class="bg-red-50 border border-red-200 rounded-2xl p-5 flex items-center space-x-4 text-red-800 shadow-sm w-full">
+          <div class="bg-red-100 p-3 rounded-xl text-red-600">
+            <i data-lucide="alert-octagon" class="w-8 h-8"></i>
+          </div>
+          <div>
+            <h4 class="font-extrabold text-base uppercase">Constructora Suspendida</h4>
+            <p class="text-xs text-red-700/95">Esta constructora ha sido temporalmente suspendida por el propietario de Obrax. Las operaciones y vistas del panel están restringidas hasta nuevo aviso.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contenedor de la Vista Central -->
+      <main id="app-container" class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 md:px-8 md:py-8">
+        <!-- Se inyecta la interfaz del rol seleccionado dinámicamente -->
+      </main>
+
+    </div>
+  </div>
+
+  <!-- Contenedor de Login (Fuera del layout general) -->
+  <div id="login-container" class="flex-grow flex items-center justify-center p-4">
+    <!-- Se inyecta la pantalla de login -->
+  </div>
+
+  <!-- Contenedor de Toasts (Notificaciones) -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- LÓGICA DE APLICACIÓN -->
+  <script>
+    // --- ESTADO GLOBAL (AppState) ---
+    const AppState = {
+      empresas: [],
+      usuarios: [],
+      proyectos: [],
+      tipologias: [],
+      inventarios: [],
+      timeline: [],
+      offlineQueue: [],
+      
+      // Control de vista y simulación
+      editingEmpresaId: '', // ID de la empresa en edición
+      currentUser: null, // Guardará el objeto de usuario autenticado
+      currentRole: 'SUPERADMIN', // Sincronizado con currentUser
+      currentEmpresaId: '', // Sincronizado con currentUser
+      currentGerenteId: '',
+      isOnline: true,
+      
+      // Control de pestañas del panel local (ADMIN y GERENTE)
+      activeTab: 'home', // dashboard, inventario, usuarios, proyectos, tipologias, operaciones
+      
+      // Filtros de inventario
+      filtroFrente: 'Todos',
+      searchInventario: '',
+      
+      // Filtros de SuperAdmin
+      searchEmpresas: '',
+      filtroEstadoEmpresa: 'Todos' // Todos, Activas, Inactivas
+    };
+
+    // --- CONTROLES DE SIDEBAR Y NAVEGACIÓN ---
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('global-sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      if (!sidebar || !overlay) return;
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function onModalidadChange(value) {
+      const tarifaInput = document.getElementById('org-tarifa');
+      if (tarifaInput && !AppState.editingEmpresaId) {
+        if (value === 'plataforma') {
+          tarifaInput.value = 450000;
+        } else if (value === 'administrado') {
+          tarifaInput.value = 1200000;
+        }
+      }
+    }
+
+    function abrirCobroWompi(empresaId) {
+      const emp = AppState.empresas.find(e => e.id === empresaId);
+      if (!emp) return;
+
+      const existing = document.getElementById('wompi-billing-modal');
+      if (existing) existing.remove();
+
+      const modalDiv = document.createElement('div');
+      modalDiv.id = 'wompi-billing-modal';
+      modalDiv.className = "fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 animate-fade-in";
+      
+      const tarifa = emp.tarifa || 450000;
+      const amountInCents = tarifa * 100;
+      const reference = `OBRAX-\${emp.id}-\${Date.now()}`;
+      const defaultPubKey = "pub_test_Q5YwhGx9zo5VDGbDR1vrrW8clpaW9FfG";
+
+      modalDiv.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden relative animate-scale-up">
+          <div class="bg-primary p-6 text-white relative">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -mr-8 -mt-8"></div>
+            <div class="flex justify-between items-center relative z-10">
+              <div class="flex items-center space-x-3">
+                <div class="bg-white/10 p-2 rounded-xl border border-white/20">
+                  <i data-lucide="credit-card" class="w-5 h-5 text-accent"></i>
+                </div>
+                <div>
+                  <h3 class="font-extrabold text-base tracking-wide uppercase">Generador de Cobro Wompi</h3>
+                  <p class="text-[10px] text-slate-300 font-semibold uppercase tracking-widest mt-0.5">Suscripción Semestral - Obrax ERP</p>
+                </div>
+              </div>
+              <button onclick="document.getElementById('wompi-billing-modal').remove()" class="text-white/70 hover:text-white transition-colors p-1.5 hover:bg-white/10 rounded-xl">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-6 space-y-5">
+            <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl space-y-3">
+              <div class="flex justify-between text-xs border-b border-slate-200 pb-2">
+                <span class="text-slate-500 font-medium">Constructora / Empresa:</span>
+                <span class="text-slate-900 font-extrabold">\${emp.nombre}</span>
+              </div>
+              <div class="flex justify-between text-xs border-b border-slate-200 pb-2">
+                <span class="text-slate-500 font-medium">NIT:</span>
+                <span class="text-slate-800 font-semibold font-mono">\${emp.nit}</span>
+              </div>
+              <div class="flex justify-between text-xs border-b border-slate-200 pb-2">
+                <span class="text-slate-500 font-medium">Servicio Contratado:</span>
+                <span class="text-primary font-bold">\${emp.modalidad === 'administrado' ? 'Servicio Administrado' : 'Solo Plataforma'}</span>
+              </div>
+              <div class="flex justify-between text-xs border-b border-slate-200 pb-2">
+                <span class="text-slate-500 font-medium">Periodo de Cobertura:</span>
+                <span class="text-slate-800 font-semibold">6 Meses (Semestral)</span>
+              </div>
+              <div class="flex justify-between text-sm pt-1">
+                <span class="text-slate-900 font-extrabold uppercase tracking-wide text-xs">Total a Cobrar:</span>
+                <span class="text-primary font-black text-base">$\${tarifa.toLocaleString('es-CO')} COP</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 mb-1.5 tracking-wider uppercase">Llave Pública de Comercio Wompi (Public Key)</label>
+              <div class="relative">
+                <i data-lucide="key" class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input id="wompi-pub-key" type="text" value="\${defaultPubKey}" class="w-full bg-slate-50 border border-slate-350 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-850 focus:border-primary focus:ring-1 focus:ring-primary focus:bg-white outline-none transition-all font-mono" placeholder="Ej: pub_prod_xxxx / pub_test_xxxx">
+              </div>
+              <p class="text-[9px] text-slate-400 mt-1 font-medium">Por defecto está cargada la clave de pruebas (Sandbox) de Wompi.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <button onclick="copiarEnlacePagoWompi('\${emp.id}', \${amountInCents}, '\${reference}')" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-[0.98] flex justify-center items-center gap-2 text-xs tracking-wider uppercase border border-slate-300 shadow-sm">
+                <i data-lucide="copy" class="w-4 h-4 text-slate-500"></i>
+                <span>Copiar Enlace</span>
+              </button>
+              
+              <button onclick="iniciarPagoWompi('\${emp.id}', \${amountInCents}, '\${reference}', '\${emp.correo}', '\${emp.nombre}')" class="w-full bg-accent hover:bg-accent-dark text-slate-900 font-extrabold py-3 px-4 rounded-xl transition-all shadow-md active:scale-[0.98] flex justify-center items-center gap-2 text-xs tracking-wider uppercase">
+                <i data-lucide="credit-card" class="w-4 h-4"></i>
+                <span>Pagar Ahora</span>
+              </button>
+            </div>
+            
+            <div id="wompi-checkout-container" class="hidden pt-4 border-t border-slate-200 flex justify-center">
+            </div>
+          </div>
+        </div>
+      `;
+      
+      document.body.appendChild(modalDiv);
+      lucide.createIcons();
+    }
+
+    function copiarEnlacePagoWompi(empresaId, amountInCents, reference) {
+      const pubKey = document.getElementById('wompi-pub-key').value.trim();
+      if (!pubKey) {
+        showToast("Por favor ingrese su llave pública de Wompi", "error");
+        return;
+      }
+      
+      const link = `https://checkout.wompi.co/p/?public-key=\${pubKey}&amount-in-cents=\${amountInCents}&reference=\${reference}&currency=COP`;
+      
+      navigator.clipboard.writeText(link).then(() => {
+        showToast("¡Enlace de cobro copiado al portapapeles!", "success");
+      }).catch(err => {
+        console.error("Error copiando enlace: ", err);
+        showToast("No se pudo copiar automáticamente. Por favor revisa la consola.", "warning");
+        console.log("Enlace de cobro Wompi:", link);
+      });
+    }
+
+    function iniciarPagoWompi(empresaId, amountInCents, reference, customerEmail, companyName) {
+      const pubKey = document.getElementById('wompi-pub-key').value.trim();
+      if (!pubKey) {
+        showToast("Por favor ingrese su llave pública de Wompi", "error");
+        return;
+      }
+
+      const container = document.getElementById('wompi-checkout-container');
+      container.classList.remove('hidden');
+      container.innerHTML = `
+        <div class="text-center space-y-2 w-full flex flex-col items-center">
+          <p class="text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-2">Preparando pasarela de pagos...</p>
+          <div id="wompi-widget-holder" class="w-full flex justify-center"></div>
+        </div>
+      `;
+
+      const script = document.createElement('script');
+      script.src = "https://checkout.wompi.co/widget.js";
+      script.setAttribute('data-render', 'button');
+      script.setAttribute('data-public-key', pubKey);
+      script.setAttribute('data-amount-in-cents', amountInCents);
+      script.setAttribute('data-reference', reference);
+      script.setAttribute('data-currency', 'COP');
+      script.setAttribute('data-customer-data:email', customerEmail);
+      script.setAttribute('data-customer-data:full-name', companyName);
+      
+      const holder = document.getElementById('wompi-widget-holder');
+      holder.appendChild(script);
+      
+      showToast("Cargando botón de pago seguro de Wompi...", "info");
+    }
+
+    function renderSidebar() {
+      const sidebar = document.getElementById('global-sidebar');
+      if (!sidebar) return;
+      
+      if (!AppState.currentUser) {
+        sidebar.innerHTML = '';
+        return;
+      }
+      
+      const role = AppState.currentRole;
+      const user = AppState.currentUser;
+      
+      // Obtener el nombre de la empresa si no es SuperAdmin
+      let companyName = '';
+      if (role !== 'SUPERADMIN' && AppState.currentEmpresaId) {
+        const emp = AppState.empresas.find(e => e.id === AppState.currentEmpresaId);
+        if (emp) companyName = emp.nombre;
+      }
+      
+      // Panel de Perfil del Usuario
+      let headerHtml = `
+        <div class="p-5 border-b border-slate-200">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+              ${user.nombre.charAt(0).toUpperCase()}
+            </div>
+            <div class="min-w-0 flex-1">
+              <h4 class="font-extrabold text-sm text-slate-900 truncate">${user.nombre}</h4>
+              <p class="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-0.5">
+                ${role === 'SUPERADMIN' ? 'SuperAdmin' : role === 'ADMIN' ? 'Administrador' : 'Gerente de Obra'}
+              </p>
+            </div>
+          </div>
+          ${companyName ? `
+            <div class="mt-3.5 bg-cement border border-slate-200 rounded-xl px-3 py-2 flex items-center space-x-2">
+              <i data-lucide="building-2" class="w-3.5 h-3.5 text-primary shrink-0"></i>
+              <span class="text-[11px] font-bold text-slate-700 truncate">${companyName}</span>
+            </div>
+          ` : ''}
+        </div>
+      `;
+      
+      // Opciones de menú
+      let menuItems = [];
+      if (role === 'SUPERADMIN') {
+        menuItems.push({ id: 'home', label: 'Inicio', icon: 'home' });
+        menuItems.push({ id: 'dashboard', label: 'Directorio', icon: 'building-2' });
+      } else if (role === 'ADMIN') {
+        menuItems.push({ id: 'home', label: 'Inicio', icon: 'home' });
+        menuItems.push({ id: 'dashboard', label: 'Rendimientos', icon: 'bar-chart-3' });
+        menuItems.push({ id: 'inventario', label: 'Inventario Físico', icon: 'package' });
+        menuItems.push({ id: 'operaciones', label: 'Operaciones Bodega', icon: 'arrow-left-right' });
+        menuItems.push({ id: 'usuarios', label: 'Gestión de Gerentes', icon: 'users-round' });
+        menuItems.push({ id: 'proyectos', label: 'Gestión de Proyectos', icon: 'folder-kanban' });
+        menuItems.push({ id: 'tipologias', label: 'Recetas de Obra', icon: 'notepad-text' });
+      } else if (role === 'GERENTE') {
+        menuItems.push({ id: 'home', label: 'Inicio', icon: 'home' });
+        menuItems.push({ id: 'dashboard', label: 'Rendimientos', icon: 'bar-chart-3' });
+        menuItems.push({ id: 'inventario', label: 'Inventario Físico', icon: 'package' });
+        menuItems.push({ id: 'operaciones', label: 'Operaciones Bodega', icon: 'arrow-left-right' });
+        menuItems.push({ id: 'proyectos', label: 'Gestión de Proyectos', icon: 'folder-kanban' });
+        menuItems.push({ id: 'tipologias', label: 'Recetas de Obra', icon: 'notepad-text' });
+      }
+      
+      let navLinksHtml = `
+        <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto custom-scroll">
+          ${menuItems.map(item => {
+            const isActive = AppState.activeTab === item.id;
+            return `
+              <button onclick="setActiveTab('${item.id}')" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all ${
+                isActive 
+                  ? 'bg-primary text-white shadow-md shadow-primary/20' 
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }">
+                <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                <span>${item.label}</span>
+              </button>
+            `;
+          }).join('')}
+        </nav>
+      `;
+      
+      // Botón de cerrar sesión
+      let footerHtml = `
+        <div class="p-4 border-t border-slate-200 shrink-0">
+          <button onclick="logoutHandler()" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider text-red-650 hover:text-red-750 hover:bg-red-50 transition-all">
+            <i data-lucide="log-out" class="w-4 h-4 shrink-0"></i>
+            <span>Cerrar Sesión</span>
+          </button>
+        </div>
+      `;
+      
+      sidebar.className = "bg-white border-r border-slate-200 w-64 shrink-0 transition-transform duration-300 md:translate-x-0 md:static fixed inset-y-0 left-0 z-40 transform -translate-x-full md:flex md:flex-col shadow-lg md:shadow-none";
+      sidebar.innerHTML = `
+        <div class="flex flex-col h-full">
+          ${headerHtml}
+          ${navLinksHtml}
+          ${footerHtml}
+        </div>
+      `;
+      
+      lucide.createIcons();
+    }
+
+    // --- DATOS MOCK DE INICIALIZACIÓN ---
+    const MOCK_DATA = {
+      empresas: [
+        {
+          id: 'CON-01',
+          nombre: 'Constructora El Sol S.A.',
+          nit: '900.123.456-7',
+          correo: 'contacto@elsol.com',
+          responsable: 'Juan Pérez',
+          celular: '3001234567',
+          direccion: 'Av. Calle 100 #15-30, Bogotá',
+          suscripcionInicio: '2026-01-10',
+          activo: true,
+          modalidad: 'plataforma',
+          tarifa: 450000,
+          proximoPago: '2026-07-10'
+        },
+        {
+          id: 'CON-02',
+          nombre: 'Vanguardia Urbana',
+          nit: '800.987.654-3',
+          correo: 'admin@vanguardia.co',
+          responsable: 'María Gómez',
+          celular: '3157654321',
+          direccion: 'Calle 72 #9-45, Medellín',
+          suscripcionInicio: '2026-03-15',
+          activo: true,
+          modalidad: 'administrado',
+          tarifa: 1200000,
+          proximoPago: '2026-09-15'
+        },
+        {
+          id: 'CON-03',
+          nombre: 'Obras Civiles del Caribe',
+          nit: '890.333.222-1',
+          correo: 'gerencia@caribeobras.com',
+          responsable: 'Carlos Mendoza',
+          celular: '3209876543',
+          direccion: 'Carrera 50 #70-20, Barranquilla',
+          suscripcionInicio: '2025-11-20',
+          activo: false,
+          modalidad: 'plataforma',
+          tarifa: 450000,
+          proximoPago: '2026-05-20'
+        }
+      ],
+      usuarios: [
+        { id: 'USR-SA-OWNER', nombre: 'Sara Martínez', username: 'smartinezruiz644@gmail.com', password: 'MOLLY1318', role: 'SUPERADMIN', empresaId: '', verified: true },
+        { id: 'USR-SA', nombre: 'Super Admin', username: 'superadmin@obrax.com', password: 'superadmin123', role: 'SUPERADMIN', empresaId: '', verified: true },
+        { id: 'USR-01', nombre: 'Juan Pérez', username: 'contacto@elsol.com', password: 'admin123', role: 'ADMIN', empresaId: 'CON-01', verified: true },
+        { id: 'USR-02', nombre: 'Carlos Martínez', username: 'carlos.m@elsol.com', password: 'gerente123', role: 'GERENTE', empresaId: 'CON-01', verified: true },
+        { id: 'USR-03', nombre: 'María Gómez', username: 'admin@vanguardia.co', password: 'admin123', role: 'ADMIN', empresaId: 'CON-02', verified: true },
+        { id: 'USR-04', nombre: 'Andrés Felipe', username: 'andres.f@vanguardia.co', password: 'gerente123', role: 'GERENTE', empresaId: 'CON-02', verified: true }
+      ],
+      tipologias: [
+        {
+          id: 'TIP-01',
+          nombre: 'Vivienda Tipo A (Losa)',
+          unidadMedida: 'm2',
+          insumosBase: [
+            { nombreTecnico: 'Cemento Portland Tipo 1', cantidadPorUnidad: 2.5, unidad: 'sacos' },
+            { nombreTecnico: 'Varilla de Acero 1/2"', cantidadPorUnidad: 15, unidad: 'unidades' }
+          ],
+          empresaId: 'CON-01'
+        },
+        {
+          id: 'TIP-02',
+          nombre: 'Vía Asfáltica',
+          unidadMedida: 'ml',
+          insumosBase: [
+            { nombreTecnico: 'Cemento Portland Tipo 1', cantidadPorUnidad: 0.5, unidad: 'sacos' }
+          ],
+          empresaId: 'CON-01'
+        },
+        {
+          id: 'TIP-03',
+          nombre: 'Remodelación de Cocina Premium',
+          unidadMedida: 'unidad',
+          insumosBase: [
+            { nombreTecnico: 'Cemento Portland Tipo 1', cantidadPorUnidad: 10, unidad: 'sacos' },
+            { nombreTecnico: 'Varilla de Acero 1/2"', cantidadPorUnidad: 5, unidad: 'unidades' }
+          ],
+          empresaId: 'CON-02'
+        }
+      ],
+      proyectos: [
+        { id: 'PRJ-01', nombre: 'Obra X - Edificio Central', localidad: 'Norte', tipologiaId: 'TIP-01', metrajeObjetivo: 120, gerenteId: 'USR-02', empresaId: 'CON-01', verified: true },
+        { id: 'PRJ-02', nombre: 'Pavimentación Avenida Principal', localidad: 'Sur', tipologiaId: 'TIP-02', metrajeObjetivo: 500, gerenteId: 'USR-02', empresaId: 'CON-01', verified: true },
+        { id: 'PRJ-03', nombre: 'Torres de San José', localidad: 'Centro', tipologiaId: 'TIP-03', metrajeObjetivo: 25, gerenteId: 'USR-04', empresaId: 'CON-02', verified: true }
+      ],
+      inventarios: [
+        // Empresa 1 (El Sol)
+        { id: 'INV-01', tipo: 'Activo Fijo', nombreTecnico: 'Excavadora Cat 320', ubicacion: 'Bodega Principal', estado: 'Bodega', frenteDeObra: 'Norte', imagen: 'https://images.unsplash.com/photo-1572025442646-866d16c84a54?auto=format&fit=crop&w=300&q=80', empresaId: 'CON-01', verified: true },
+        { id: 'INV-02', tipo: 'Activo Fijo', nombreTecnico: 'Generador Diésel 50kW', ubicacion: 'Obra X - Edificio Central', estado: 'En Obra', frenteDeObra: 'Sur', imagen: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=300&q=80', empresaId: 'CON-01', verified: true },
+        { id: 'INV-03', tipo: 'Insumo Consumible', nombreTecnico: 'Cemento Portland Tipo 1', ubicacion: 'Bodega Principal', estado: 'Bodega', frenteDeObra: 'Norte', cantidadActual: 150, cantidadMaxima: 500, unidad: 'sacos', imagen: 'https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=300&q=80', empresaId: 'CON-01', verified: true },
+        { id: 'INV-04', tipo: 'Insumo Consumible', nombreTecnico: 'Varilla de Acero 1/2"', ubicacion: 'Bodega Sur', estado: 'Bodega', frenteDeObra: 'Sur', cantidadActual: 450, cantidadMaxima: 500, unidad: 'unidades', imagen: 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=300&q=80', empresaId: 'CON-01', verified: true },
+        
+        // Empresa 2 (Vanguardia)
+        { id: 'INV-05', tipo: 'Activo Fijo', nombreTecnico: 'Volqueta Ford F-750', ubicacion: 'Bodega Vanguardia', estado: 'Bodega', frenteDeObra: 'Centro', imagen: 'https://images.unsplash.com/photo-1532635241-17e820aac095?auto=format&fit=crop&w=300&q=80', empresaId: 'CON-02', verified: true },
+        { id: 'INV-06', tipo: 'Insumo Consumible', nombreTecnico: 'Cemento Portland Tipo 1', ubicacion: 'Bodega Vanguardia', estado: 'Bodega', frenteDeObra: 'Centro', cantidadActual: 300, cantidadMaxima: 600, unidad: 'sacos', imagen: 'https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=300&q=80', empresaId: 'CON-02', verified: true }
+      ],
+      timeline: [
+        {
+          id: 'TL-01',
+          fecha: '2026-05-21T15:30:00.000Z',
+          tipoEvento: 'Consumo',
+          activoId: 'INV-03',
+          activoNombre: 'Cemento Portland Tipo 1',
+          proyectoDestino: 'Obra X - Edificio Central',
+          cantidad: 40,
+          unidad: 'sacos',
+          usuarioOperador: 'Carlos Martínez',
+          desafioTecnico: 'Vaciado de losa del segundo piso',
+          empresaId: 'CON-01'
+        },
+        {
+          id: 'TL-02',
+          fecha: '2026-05-20T19:15:00.000Z',
+          tipoEvento: 'Consumo',
+          activoId: 'INV-04',
+          activoNombre: 'Varilla de Acero 1/2"',
+          proyectoDestino: 'Obra X - Edificio Central',
+          cantidad: 180,
+          unidad: 'unidades',
+          usuarioOperador: 'Carlos Martínez',
+          desafioTecnico: 'Armadura de columnas principales estructurales',
+          empresaId: 'CON-01'
+        },
+        {
+          id: 'TL-03',
+          fecha: '2026-05-22T13:00:00.000Z',
+          tipoEvento: 'Consumo',
+          activoId: 'INV-03',
+          activoNombre: 'Cemento Portland Tipo 1',
+          proyectoDestino: 'Obra X - Edificio Central',
+          cantidad: 300, // Causa sobreconsumo artificial para demostración
+          unidad: 'sacos',
+          usuarioOperador: 'Carlos Martínez',
+          desafioTecnico: 'Perdida de material por filtración inesperada y desperdicio en cargue',
+          empresaId: 'CON-01'
+        },
+        {
+          id: 'TL-04',
+          fecha: '2026-05-19T14:00:00.000Z',
+          tipoEvento: 'Ingreso',
+          activoId: 'INV-03',
+          activoNombre: 'Cemento Portland Tipo 1',
+          cantidad: 200,
+          unidad: 'sacos',
+          usuarioOperador: 'Carlos Martínez',
+          desafioTecnico: 'Abastecimiento periódico de bodega por distribuidor local Argos',
+          empresaId: 'CON-01'
+        }
+      ]
+    };
+
+    // --- CARGAR Y GUARDAR ESTADO EN LOCAL STORAGE ---
+    function loadState() {
+      const stored = localStorage.getItem('contech_app_state');
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          Object.assign(AppState, parsed);
+          
+          // Migración automática para añadir contraseñas y superadmin si la base de datos es antigua
+          let migrado = false;
+          
+          // Migrar Sara Martínez
+          const hasOwner = AppState.usuarios.some(u => u.username.toLowerCase() === 'smartinezruiz644@gmail.com');
+          if (!hasOwner) {
+            AppState.usuarios.push({
+              id: 'USR-SA-OWNER',
+              nombre: 'Sara Martínez',
+              username: 'smartinezruiz644@gmail.com',
+              password: 'MOLLY1318',
+              role: 'SUPERADMIN',
+              empresaId: '',
+              verified: true
+            });
+            migrado = true;
+          }
+          
+          // Migrar usernames a formato de correo si no lo tienen
+          if (parsed.usuarios) {
+            parsed.usuarios.forEach(u => {
+              if (u.username === 'superadmin') { u.username = 'superadmin@obrax.com'; migrado = true; }
+              else if (u.username === 'carlos.m') { u.username = 'carlos.m@elsol.com'; migrado = true; }
+              else if (u.username === 'andres.f') { u.username = 'andres.f@vanguardia.co'; migrado = true; }
+              else if (!u.username.includes('@')) {
+                u.username = u.username + '@empresa.com';
+                migrado = true;
+              }
+            });
+          }
+
+          if (!AppState.usuarios || AppState.usuarios.length === 0) {
+            AppState.usuarios = JSON.parse(JSON.stringify(MOCK_DATA.usuarios));
+            migrado = true;
+          } else {
+            MOCK_DATA.usuarios.forEach(mockUser => {
+              const existingUser = AppState.usuarios.find(u => u.id === mockUser.id || u.username.toLowerCase() === mockUser.username.toLowerCase());
+              if (!existingUser) {
+                AppState.usuarios.push(mockUser);
+                migrado = true;
+              } else if (!existingUser.password) {
+                existingUser.password = mockUser.password;
+                migrado = true;
+              }
+            });
+          }
+          if (migrado) {
+            saveState();
+          }
+          
+          // Sincronizar roles desde el currentUser cargado
+          if (AppState.currentUser) {
+            AppState.currentRole = AppState.currentUser.role;
+            AppState.currentEmpresaId = AppState.currentUser.empresaId || '';
+            if (AppState.currentRole === 'GERENTE') {
+              AppState.currentGerenteId = AppState.currentUser.id;
+            }
+          }
+        } catch (e) {
+          console.error("Error cargando estado de localStorage, usando mock data.", e);
+          initializeWithMockData();
+        }
+      } else {
+        initializeWithMockData();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem('contech_app_state', JSON.stringify(AppState));
+    }
+
+    function initializeWithMockData() {
+      AppState.empresas = JSON.parse(JSON.stringify(MOCK_DATA.empresas));
+      AppState.usuarios = JSON.parse(JSON.stringify(MOCK_DATA.usuarios));
+      AppState.usuarios.forEach(u => u.verified = true);
+      AppState.proyectos = JSON.parse(JSON.stringify(MOCK_DATA.proyectos));
+      AppState.tipologias = JSON.parse(JSON.stringify(MOCK_DATA.tipologias));
+      AppState.inventarios = JSON.parse(JSON.stringify(MOCK_DATA.inventarios));
+      AppState.timeline = JSON.parse(JSON.stringify(MOCK_DATA.timeline));
+      AppState.offlineQueue = [];
+      
+      // Inicializar con la sesión vacía (requerir login)
+      AppState.currentUser = null;
+      AppState.currentRole = 'SUPERADMIN';
+      AppState.currentEmpresaId = AppState.empresas[0]?.id || '';
+      const gerentes = AppState.usuarios.filter(u => u.empresaId === AppState.currentEmpresaId && u.role === 'GERENTE');
+      AppState.currentGerenteId = gerentes[0]?.id || '';
+      saveState();
+    }
+
+    // --- SISTEMA DE TOASTS (NOTIFICACIONES) ---
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      let bg = 'bg-white border-emerald-500 text-emerald-600 shadow-emerald-500/10';
+      let icon = 'check-circle-2';
+      
+      if (type === 'error') {
+        bg = 'bg-white border-red-500 text-red-600 shadow-red-500/10';
+        icon = 'alert-octagon';
+      } else if (type === 'warning') {
+        bg = 'bg-white border-accent text-accent-dark shadow-accent/10';
+        icon = 'alert-triangle';
+      } else if (type === 'info') {
+        bg = 'bg-white border-primary text-primary shadow-primary/10';
+        icon = 'info';
+      }
+      
+      toast.className = `toast flex items-center space-x-3 p-4 rounded-xl border shadow-xl ${bg}`;
+      toast.innerHTML = `
+        <i data-lucide="${icon}" class="w-5 h-5 shrink-0 animate-bounce"></i>
+        <div class="text-xs font-bold flex-grow text-slate-800">${message}</div>
+        <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-650 transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      `;
+      
+      container.appendChild(toast);
+      lucide.createIcons();
+      
+      setTimeout(() => {
+        toast.style.animation = 'slideOut 0.3s ease forwards';
+        toast.addEventListener('animationend', () => toast.remove());
+      }, 4000);
+    }
+
+        // --- MEJORAS: VALIDACIÓN DE CORREO, SIMULACIÓN Y REINICIO ---
+    function isValidEmail(email) {
+      const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      return re.test(email);
+    }
+
+    function reiniciarAplicacion() {
+      showToast("Reiniciando y buscando actualizaciones...", "info");
+      
+      const overlay = document.createElement('div');
+      overlay.className = "fixed inset-0 bg-slate-900/95 backdrop-blur-md z-[9999] flex flex-col items-center justify-center space-y-4 animate-fade-in";
+      overlay.innerHTML = `
+        <div class="relative w-16 h-16 flex items-center justify-center">
+          <div class="absolute inset-0 rounded-full border-4 border-primary/20 animate-pulse"></div>
+          <div class="absolute inset-0 rounded-full border-4 border-t-accent border-r-transparent border-b-transparent border-l-transparent animate-spin"></div>
+          <i data-lucide="hard-hat" class="w-6 h-6 text-accent animate-bounce"></i>
+        </div>
+        <div class="text-center space-y-1">
+          <h4 class="text-white font-extrabold text-base tracking-wide uppercase">Actualizando Sistema</h4>
+          <p class="text-slate-450 text-xs font-medium">Buscando última versión y refrescando caché...</p>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        window.location.reload();
+      }, 1200);
+    }
+
+        function mostrarCorreoSimulado(user) {
+      const existing = document.getElementById('simulated-email-modal');
+      if (existing) existing.remove();
+
+      const emailDiv = document.createElement('div');
+      emailDiv.className = "fixed bottom-6 left-6 z-[9999] max-w-sm w-full bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 animate-slide-in-left transition-all duration-300";
+      emailDiv.id = "simulated-email-modal";
+      
+      const fecha = new Date().toLocaleString('es-ES', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      
+      emailDiv.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-3">
+          <div class="flex items-center space-x-2">
+            <div class="bg-primary/10 text-primary p-1.5 rounded-xl border border-primary/20">
+              <i data-lucide="mail" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[10px] font-extrabold text-primary uppercase tracking-wider">Simulador de Correo Saliente</span>
+          </div>
+          <button onclick="document.getElementById('simulated-email-modal').remove()" class="text-slate-400 hover:text-slate-650 transition-colors p-1 hover:bg-slate-100 rounded-lg">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between text-slate-500">
+            <span>De:</span>
+            <span class="text-slate-800 font-semibold font-mono">seguridad@obrax.com</span>
+          </div>
+          <div class="flex justify-between text-slate-500">
+            <span>Para:</span>
+            <span class="text-primary font-bold font-mono">${user.username}</span>
+          </div>
+          <div class="flex justify-between text-slate-500 border-b border-slate-200 pb-2">
+            <span>Asunto:</span>
+            <span class="text-slate-850 font-extrabold">🔐 Notificación de Acceso Seguro a Obrax</span>
+          </div>
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-[11px] text-slate-600 leading-relaxed font-sans mt-2">
+            <p class="font-bold text-slate-900 mb-1">Estimado/a, ${user.nombre}</p>
+            <p>Le notificamos que se ha registrado un inicio de sesión exitoso en su cuenta de Obrax.</p>
+            <div class="mt-2.5 pl-2.5 border-l border-primary/40 space-y-0.5 text-slate-500">
+              <p>• <strong>Fecha/Hora:</strong> ${fecha}</p>
+              <p>• <strong>Dispositivo:</strong> Navegador Web PWA</p>
+              <p>• <strong>Estado de sesión:</strong> Activa y Verificada</p>
+            </div>
+            <p class="mt-2.5 text-[10px] text-slate-450 border-t border-slate-200 pt-2">Este es un mensaje de control obligatorio. Si no reconoce esta actividad, por favor alerte a soporte técnico.</p>
+          </div>
+        </div>
+      `;
+      
+      document.body.appendChild(emailDiv);
+      lucide.createIcons();
+      
+      setTimeout(() => {
+        const el = document.getElementById('simulated-email-modal');
+        if (el) {
+          el.style.transform = 'translateX(-150%)';
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }
+      }, 10000);
+    }
+
+    function mostrarCorreoVerificacion(user) {
+      const existing = document.getElementById('simulated-email-modal');
+      if (existing) existing.remove();
+
+      const emailDiv = document.createElement('div');
+      emailDiv.className = "fixed bottom-6 left-6 z-[9999] max-w-sm w-full bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 animate-slide-in-left transition-all duration-300";
+      emailDiv.id = "simulated-email-modal";
+      
+      const fecha = new Date().toLocaleString('es-ES', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      
+      emailDiv.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-3">
+          <div class="flex items-center space-x-2">
+            <div class="bg-amber-500/10 text-amber-600 p-1.5 rounded-xl border border-amber-500/20">
+              <i data-lucide="mail-warning" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[10px] font-extrabold text-amber-600 uppercase tracking-wider">Simulador de Correo Saliente</span>
+          </div>
+          <button onclick="document.getElementById('simulated-email-modal').remove()" class="text-slate-400 hover:text-slate-650 transition-colors p-1 hover:bg-slate-100 rounded-lg">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between text-slate-500">
+            <span>De:</span>
+            <span class="text-slate-800 font-semibold font-mono">seguridad@obrax.com</span>
+          </div>
+          <div class="flex justify-between text-slate-500">
+            <span>Para:</span>
+            <span class="text-primary font-bold font-mono">${user.username}</span>
+          </div>
+          <div class="flex justify-between text-slate-500 border-b border-slate-200 pb-2">
+            <span>Asunto:</span>
+            <span class="text-slate-850 font-extrabold">✉️ Acción Requerida: Verifica tu cuenta de Obrax</span>
+          </div>
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-[11px] text-slate-650 leading-relaxed font-sans mt-2">
+            <p class="font-bold text-slate-900 mb-1">¡Hola, ${user.nombre}!</p>
+            <p>Se ha creado una nueva cuenta para ti en Obrax ERP. Para poder acceder al sistema, debes confirmar que este correo es válido y activar tu cuenta.</p>
+            
+            <div class="my-4 text-center">
+              <button onclick="verificarCuentaSimulada('${user.id}')" class="bg-accent hover:bg-accent-dark text-slate-900 font-extrabold py-2.5 px-4 rounded-xl shadow-sm text-[11px] uppercase tracking-wider transition-all active:scale-95 inline-flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                Verificar y Activar Cuenta
+              </button>
+            </div>
+            
+            <div class="pl-2.5 border-l border-amber-500/40 space-y-0.5 text-slate-500 text-[10px]">
+              <p>• <strong>Rol asignado:</strong> ${user.role === 'ADMIN' ? 'Administrador' : 'Gerente de Obra'}</p>
+              <p>• <strong>Fecha de registro:</strong> ${fecha}</p>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      document.body.appendChild(emailDiv);
+      lucide.createIcons();
+    }
+
+    function verificarCuentaSimulada(userId) {
+      const user = AppState.usuarios.find(u => u.id === userId);
+      if (user) {
+        user.verified = true;
+        saveState();
+        showToast("¡Cuenta de " + user.nombre + " activada y verificada con éxito! Ya puede iniciar sesión.", "success");
+        
+        const el = document.getElementById('simulated-email-modal');
+        if (el) el.remove();
+        
+        renderApp();
+      }
+    }
+
+        // --- MANEJO DE SELECCIÓN DE ROL Y EMPRESA ---
+    function onRoleChange(role) {
+      AppState.currentRole = role;
+      
+      const empresaSelectorContainer = document.getElementById('sim-empresa-container');
+      const gerenteSelectorContainer = document.getElementById('sim-gerente-container');
+      
+      if (role === 'SUPERADMIN') {
+        empresaSelectorContainer.classList.add('hidden');
+        gerenteSelectorContainer.classList.add('hidden');
+        AppState.activeTab = 'home';
+        AppState.currentUser = AppState.usuarios.find(u => u.role === 'SUPERADMIN') || null;
+      } else {
+        empresaSelectorContainer.classList.remove('hidden');
+        populateEmpresasSelector();
+        
+        if (role === 'GERENTE') {
+          gerenteSelectorContainer.classList.remove('hidden');
+          populateGerenteSelector();
+          if (AppState.activeTab === 'usuarios') {
+            AppState.activeTab = 'home'; // Gerente no tiene acceso a pestaña usuarios
+          }
+          
+          // Sincronizar currentUser con gerente
+          const ger = AppState.usuarios.find(u => u.id === AppState.currentGerenteId);
+          if (ger) {
+            AppState.currentUser = ger;
+          } else {
+            const firstGer = AppState.usuarios.find(u => u.empresaId === AppState.currentEmpresaId && u.role === 'GERENTE');
+            if (firstGer) {
+              AppState.currentGerenteId = firstGer.id;
+              AppState.currentUser = firstGer;
+            } else {
+              AppState.currentUser = { id: 'USR-G-TEMP', nombre: 'Gerente Temporal', username: 'gerente.temp', role: 'GERENTE', empresaId: AppState.currentEmpresaId };
+            }
+          }
+        } else {
+          gerenteSelectorContainer.classList.add('hidden');
+          // Sincronizar currentUser con admin
+          const adm = AppState.usuarios.find(u => u.empresaId === AppState.currentEmpresaId && u.role === 'ADMIN');
+          if (adm) {
+            AppState.currentUser = adm;
+          } else {
+            AppState.currentUser = { id: 'USR-A-TEMP', nombre: 'Admin Temporal', username: 'admin.temp', role: 'ADMIN', empresaId: AppState.currentEmpresaId };
+          }
+        }
+      }
+      
+      checkActiveCompanyStatus();
+      saveState();
+      renderApp();
+      showToast(`Simulando rol: ${role === 'SUPERADMIN' ? 'SuperAdmin SaaS' : role === 'ADMIN' ? 'Administrador de Empresa' : 'Gerente de Proyecto'}`, 'info');
+    }
+
+    function onEmpresaChange(empresaId) {
+      AppState.currentEmpresaId = empresaId;
+      
+      if (AppState.currentRole === 'GERENTE') {
+        populateGerenteSelector();
+        const ger = AppState.usuarios.find(u => u.id === AppState.currentGerenteId);
+        if (ger) {
+          AppState.currentUser = ger;
+        } else {
+          const firstGer = AppState.usuarios.find(u => u.empresaId === empresaId && u.role === 'GERENTE');
+          if (firstGer) {
+            AppState.currentGerenteId = firstGer.id;
+            AppState.currentUser = firstGer;
+          } else {
+            AppState.currentUser = { id: 'USR-G-TEMP', nombre: 'Gerente Temporal', username: 'gerente.temp', role: 'GERENTE', empresaId };
+          }
+        }
+      } else if (AppState.currentRole === 'ADMIN') {
+        const adm = AppState.usuarios.find(u => u.empresaId === empresaId && u.role === 'ADMIN');
+        if (adm) {
+          AppState.currentUser = adm;
+        } else {
+          AppState.currentUser = { id: 'USR-A-TEMP', nombre: 'Admin Temporal', username: 'admin.temp', role: 'ADMIN', empresaId };
+        }
+      }
+      
+      checkActiveCompanyStatus();
+      saveState();
+      renderApp();
+      const emp = AppState.empresas.find(e => e.id === empresaId);
+      showToast(`Empresa activa seleccionada: ${emp ? emp.nombre : 'Desconocida'}`, 'info');
+    }
+
+    function onGerenteChange(gerenteId) {
+      AppState.currentGerenteId = gerenteId;
+      const ger = AppState.usuarios.find(u => u.id === gerenteId);
+      if (ger) AppState.currentUser = ger;
+      saveState();
+      renderApp();
+      const gerObj = AppState.usuarios.find(u => u.id === gerenteId);
+      showToast(`Operando como Gerente: ${gerObj ? gerObj.nombre : 'Desconocido'}`, 'info');
+    }
+
+    function populateEmpresasSelector() {
+      const select = document.getElementById('sim-empresa');
+      select.innerHTML = '';
+      
+      AppState.empresas.forEach(emp => {
+        const option = document.createElement('option');
+        option.value = emp.id;
+        option.textContent = `${emp.nombre} (${emp.activo ? 'Activo' : 'Inactivo'})`;
+        if (emp.id === AppState.currentEmpresaId) {
+          option.selected = true;
+        }
+        select.appendChild(option);
+      });
+      
+      if (!AppState.currentEmpresaId && AppState.empresas.length > 0) {
+        AppState.currentEmpresaId = AppState.empresas[0].id;
+        select.value = AppState.currentEmpresaId;
+      }
+    }
+
+    function populateGerenteSelector() {
+      const select = document.getElementById('sim-gerente');
+      select.innerHTML = '';
+      
+      const gerentes = AppState.usuarios.filter(u => u.empresaId === AppState.currentEmpresaId && u.role === 'GERENTE');
+      
+      if (gerentes.length === 0) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'Sin gerentes';
+        select.appendChild(option);
+        AppState.currentGerenteId = '';
+      } else {
+        gerentes.forEach(ger => {
+          const option = document.createElement('option');
+          option.value = ger.id;
+          option.textContent = ger.nombre;
+          if (ger.id === AppState.currentGerenteId) {
+            option.selected = true;
+          }
+          select.appendChild(option);
+        });
+        
+        const currentValid = gerentes.some(g => g.id === AppState.currentGerenteId);
+        if (!currentValid) {
+          AppState.currentGerenteId = gerentes[0].id;
+          select.value = AppState.currentGerenteId;
+        }
+      }
+    }
+
+    function checkActiveCompanyStatus() {
+      const banner = document.getElementById('inactive-company-banner');
+      if (AppState.currentRole !== 'SUPERADMIN' && AppState.currentEmpresaId) {
+        const emp = AppState.empresas.find(e => e.id === AppState.currentEmpresaId);
+        if (emp && !emp.activo) {
+          banner.classList.remove('hidden');
+          return;
+        }
+      }
+      banner.classList.add('hidden');
+    }
+
+    function resetToHome() {
+      AppState.activeTab = 'home';
+      renderApp();
+    }
+
+    // --- MODO OFFINE Y SINCRONIZACIÓN ---
+    function toggleOnlineState() {
+      AppState.isOnline = !AppState.isOnline;
+      
+      const btn = document.getElementById('toggle-online');
+      const dot = document.getElementById('online-dot');
+      const ping = document.getElementById('online-ping');
+      const text = document.getElementById('online-text');
+      
+      if (AppState.isOnline) {
+        btn.className = "flex items-center space-x-2 px-3 py-1.5 rounded-xl border border-emerald-500/30 text-emerald-400 bg-emerald-950/20 hover:bg-emerald-950/40 transition-all text-xs font-bold shadow-sm shadow-emerald-500/10";
+        dot.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+        ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
+        text.textContent = "En Línea";
+        
+        showToast("Conexión restablecida. Sincronizando cola local...", "success");
+        flushOfflineQueue();
+      } else {
+        btn.className = "flex items-center space-x-2 px-3 py-1.5 rounded-xl border border-safety-orange/30 text-safety-orange bg-safety-orange/10 hover:bg-safety-orange/20 transition-all text-xs font-bold shadow-sm shadow-safety-orange/10";
+        dot.className = "relative inline-flex rounded-full h-2 w-2 bg-safety-orange";
+        ping.className = ""; // Detiene animación
+        text.textContent = "Fuera de Línea";
+        
+        showToast("Modo sin conexión activado. Las operaciones se guardarán localmente en cola.", "warning");
+      }
+      
+      saveState();
+      renderApp();
+    }
+
+    function flushOfflineQueue() {
+      if (AppState.offlineQueue.length === 0) return;
+      
+      // Sincroniza los eventos en cola al timeline real
+      const syncEvents = AppState.offlineQueue.map(item => ({
+        id: `TL-SYNC-${Date.now()}-${Math.random()}`,
+        fecha: item.fecha,
+        tipoEvento: item.tipoEvento,
+        activoId: item.activoId,
+        activoNombre: item.activoNombre,
+        proyectoDestino: item.proyectoDestino,
+        cantidad: item.cantidad,
+        unidad: item.unidad,
+        usuarioOperador: item.usuarioOperador,
+        desafioTecnico: item.desafioTecnico,
+        empresaId: item.empresaId
+      }));
+      
+      AppState.timeline = [...syncEvents, ...AppState.timeline];
+      AppState.offlineQueue = [];
+      
+      showToast(`¡Sincronización exitosa! Se subieron ${syncEvents.length} movimientos pendientes.`, 'success');
+      saveState();
+      renderApp();
+    }
+
+    function updateOfflineBadge() {
+      const badge = document.getElementById('offline-queue-badge');
+      const countEl = document.getElementById('offline-queue-count');
+      
+      if (AppState.offlineQueue.length > 0) {
+        badge.classList.remove('hidden');
+        countEl.textContent = `${AppState.offlineQueue.length} Pendientes`;
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+
+    // --- MOTOR DE CÁLCULO: RENDIMIENTOS ---
+    function calcularDesviacionProyecto(proyecto) {
+      const tipologia = AppState.tipologias.find(t => t.id === proyecto.tipologiaId);
+      if (!tipologia) return [];
+
+      return tipologia.insumosBase.map(insumo => {
+        const teorico = insumo.cantidadPorUnidad * proyecto.metrajeObjetivo;
+        
+        // Sumar despachos en timeline
+        const consumoReal = AppState.timeline
+          .filter(t => t.tipoEvento === "Consumo" && t.proyectoDestino === proyecto.nombre && t.activoNombre === insumo.nombreTecnico && t.empresaId === proyecto.empresaId)
+          .reduce((sum, evt) => sum + (evt.cantidad || 0), 0);
+
+        // Sumar despachos en cola offline si aplican
+        const consumoOffline = AppState.offlineQueue
+          .filter(t => t.tipoEvento === "Consumo" && t.proyectoDestino === proyecto.nombre && t.activoNombre === insumo.nombreTecnico && t.empresaId === proyecto.empresaId)
+          .reduce((sum, evt) => sum + (evt.cantidad || 0), 0);
+
+        const realTotal = consumoReal + consumoOffline;
+        const porcentajeConsumo = teorico > 0 ? (realTotal / teorico) * 100 : 0;
+        const tieneSobreconsumo = porcentajeConsumo > 110;
+
+        return {
+          nombre: insumo.nombreTecnico,
+          unidad: insumo.unidad,
+          teorico: teorico.toFixed(1),
+          real: realTotal.toFixed(1),
+          porcentaje: porcentajeConsumo,
+          tieneSobreconsumo
+        };
+      });
+    }
+
+
+    // --- FUNCIONES DE AUTENTICACIÓN Y SESIÓN ---
+    function renderLoginPage(container) {
+      container.innerHTML = `
+        <div class="min-h-[70vh] w-full flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 animate-fade-in">
+          <div class="max-w-md w-full space-y-8 bg-white border border-slate-200 p-8 rounded-3xl shadow-2xl relative overflow-hidden">
+            <!-- Decoración de fondo -->
+            <div class="absolute -top-10 -right-10 w-40 h-40 bg-primary/10 rounded-full blur-3xl"></div>
+            <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-accent/15 rounded-full blur-3xl"></div>
+            
+            <div class="text-center relative z-10">
+              <div class="mx-auto mb-4 flex justify-center">
+                <img src="logo_obrax_transparent.png" alt="Obrax Logo" class="h-20 object-contain">
+              </div>
+              <p class="mt-2 text-[10px] text-slate-500 font-bold tracking-wider uppercase">Control de Obra y Rendimientos</p>
+            </div>
+
+            <form class="mt-8 space-y-6 relative z-10" id="login-form" onsubmit="loginSubmitHandler(event)">
+              <div class="space-y-4">
+                <div>
+                  <label for="login-username" class="block text-[10px] font-bold text-slate-600 mb-1.5 tracking-wider uppercase">Correo Electrónico (Usuario) *</label>
+                  <div class="relative">
+                    <i data-lucide="mail" class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input id="login-username" name="username" type="email" required class="w-full bg-white border border-slate-350 rounded-xl pl-11 pr-4 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="ej: admin@empresa.com">
+                  </div>
+                </div>
+                
+                <div>
+                  <label for="login-password" class="block text-[10px] font-bold text-slate-600 mb-1.5 tracking-wider uppercase">Contraseña</label>
+                  <div class="relative">
+                    <i data-lucide="lock" class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input id="login-password" name="password" type="password" required class="w-full bg-white border border-slate-350 rounded-xl pl-11 pr-12 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="••••••••">
+                    <button type="button" onclick="toggleLoginPasswordVisibility()" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                      <i data-lucide="eye" class="w-4 h-4" id="login-password-eye-icon"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <button type="submit" class="w-full bg-accent hover:bg-accent-dark text-slate-900 font-extrabold py-3.5 px-4 rounded-xl transition-all shadow-md hover:shadow-lg active:scale-[0.98] flex justify-center items-center gap-2 text-xs tracking-wider uppercase">
+                  <span>Iniciar Sesión</span>
+                  <i data-lucide="log-in" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </form>
+            
+            <!-- Credenciales Demo Box -->
+            <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl space-y-2 relative z-10">
+              <div class="text-[10px] font-extrabold text-primary flex items-center gap-1.5 uppercase tracking-wider">
+                <i data-lucide="terminal" class="w-3.5 h-3.5 text-accent"></i>
+                <span>Credenciales de Simulación</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] text-slate-600">
+                <div>
+                  <p class="font-bold text-slate-700">SuperAdmin (Propietario):</p>
+                  <code class="text-primary font-mono select-all bg-white px-1.5 py-0.5 rounded border border-slate-200">superadmin@obrax.com / superadmin123</code>
+                </div>
+                <div>
+                  <p class="font-bold text-slate-700">Admin (Constructora Sol):</p>
+                  <code class="text-primary font-mono select-all bg-white px-1.5 py-0.5 rounded border border-slate-200">contacto@elsol.com / admin123</code>
+                </div>
+                <div>
+                  <p class="font-bold text-slate-700">Gerente (Constructora Sol):</p>
+                  <code class="text-primary font-mono select-all bg-white px-1.5 py-0.5 rounded border border-slate-200">carlos.m@elsol.com / gerente123</code>
+                </div>
+                <div>
+                  <p class="font-bold text-slate-700">Admin (Vanguardia):</p>
+                  <code class="text-primary font-mono select-all bg-white px-1.5 py-0.5 rounded border border-slate-200">admin@vanguardia.co / admin123</code>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-slate-200 flex justify-between items-center text-[10px]">
+                <span class="text-slate-500">¿Problemas con el login?</span>
+                <button type="button" onclick="restablecerBaseDatosDemo()" class="text-primary hover:text-primary-dark font-extrabold flex items-center gap-1">
+                  <i data-lucide="refresh-cw" class="w-3 h-3 text-accent"></i> Restablecer Demo
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+        function toggleLoginPasswordVisibility() {
+      const input = document.getElementById('login-password');
+      const icon = document.getElementById('login-password-eye-icon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+
+    function loginSubmitHandler(e) {
+      e.preventDefault();
+      const usernameInput = document.getElementById('login-username').value.trim();
+      const passwordInput = document.getElementById('login-password').value.trim();
+      
+      if (!usernameInput || !passwordInput) {
+        showToast("Por favor complete todos los campos", "error");
+        return;
+      }
+
+      if (!isValidEmail(usernameInput)) {
+        showToast("Por favor, ingrese un correo electrónico válido como nombre de usuario.", "error");
+        return;
+      }
+      
+      const user = AppState.usuarios.find(u => 
+        (u.username.toLowerCase() === usernameInput.toLowerCase()) && 
+        u.password === passwordInput
+      );
+      
+      if (user) {
+        if (user.verified === false) {
+          showToast("Acceso denegado: Esta cuenta está pendiente de verificación. Revisa el correo enviado para activarla.", "error");
+          return;
+        }
+        AppState.currentUser = user;
+        AppState.currentRole = user.role;
+        AppState.currentEmpresaId = user.empresaId || '';
+        
+        if (user.role === 'GERENTE') {
+          AppState.currentGerenteId = user.id;
+        } else if (user.role === 'ADMIN') {
+          const gerentes = AppState.usuarios.filter(u => u.empresaId === user.empresaId && u.role === 'GERENTE');
+          AppState.currentGerenteId = gerentes[0]?.id || '';
+        } else {
+          AppState.currentGerenteId = '';
+        }
+        
+        saveState();
+        renderApp();
+        showToast(`¡Bienvenido de nuevo, ${user.nombre}!`, "success");
+        mostrarCorreoSimulado(user);
+      } else {
+        showToast("Usuario o contraseña incorrectos", "error");
+      }
+    }
+
+    function restablecerBaseDatosDemo() {
+      if (confirm("¿Estás seguro de restablecer la base de datos de simulación? Esto borrará las empresas y gerentes que hayas creado y restaurará los datos demo iniciales con sus contraseñas por defecto.")) {
+        initializeWithMockData();
+        renderApp();
+        showToast("Base de datos de simulación restablecida.", "success");
+      }
+    }
+
+    function logoutHandler() {
+      AppState.currentUser = null;
+      AppState.currentRole = 'SUPERADMIN';
+      AppState.currentEmpresaId = '';
+      AppState.currentGerenteId = '';
+      saveState();
+      renderApp();
+      showToast("Sesión cerrada correctamente", "info");
+    }
+
+    function updateHeaderUserBadge() {
+      const badge = document.getElementById('header-user-badge');
+      const avatar = document.getElementById('header-user-avatar');
+      const nameEl = document.getElementById('header-user-name');
+      const roleEl = document.getElementById('header-user-role');
+      
+      if (AppState.currentUser) {
+        badge.classList.remove('hidden');
+        nameEl.textContent = AppState.currentUser.nombre;
+        
+        let roleText = '';
+        if (AppState.currentUser.role === 'SUPERADMIN') roleText = 'SuperAdmin';
+        else if (AppState.currentUser.role === 'ADMIN') roleText = 'Empresa Admin';
+        else if (AppState.currentUser.role === 'GERENTE') roleText = 'Gerente Proj';
+        roleEl.textContent = roleText;
+        
+        avatar.textContent = AppState.currentUser.nombre.charAt(0).toUpperCase();
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function syncSimulatorDropdowns() {
+      const roleSelect = document.getElementById('sim-role');
+      const empresaSelect = document.getElementById('sim-empresa');
+      const gerenteSelect = document.getElementById('sim-gerente');
+      const empresaContainer = document.getElementById('sim-empresa-container');
+      const gerenteContainer = document.getElementById('sim-gerente-container');
+      
+      if (!roleSelect) return;
+      
+      roleSelect.value = AppState.currentRole;
+      
+      if (AppState.currentRole === 'SUPERADMIN') {
+        empresaContainer.classList.add('hidden');
+        gerenteContainer.classList.add('hidden');
+      } else {
+        empresaContainer.classList.remove('hidden');
+        populateEmpresasSelector();
+        if (AppState.currentEmpresaId) {
+          empresaSelect.value = AppState.currentEmpresaId;
+        }
+        
+        if (AppState.currentRole === 'GERENTE') {
+          gerenteContainer.classList.remove('hidden');
+          populateGerenteSelector();
+          if (AppState.currentGerenteId) {
+            gerenteSelect.value = AppState.currentGerenteId;
+          }
+        } else {
+          gerenteContainer.classList.add('hidden');
+        }
+      }
+    }
+
+
+    function renderHomeView(container) {
+      const user = AppState.currentUser;
+      const roleName = AppState.currentRole === 'SUPERADMIN' ? 'Propietario SaaS' : AppState.currentRole === 'ADMIN' ? 'Administrador de Empresa' : 'Gerente de Proyecto';
+      
+      container.innerHTML = `
+        <div class="space-y-8 animate-fade-in">
+          
+          <!-- Welcome Hero Banner -->
+          <div class="bg-white border border-slate-200 p-6 md:p-8 rounded-3xl shadow-sm relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="absolute top-0 right-0 w-80 h-80 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16"></div>
+            <div class="absolute -bottom-16 -left-16 w-80 h-80 bg-accent/5 rounded-full blur-3xl"></div>
+            
+            <div class="relative z-10 space-y-3 text-center md:text-left max-w-xl">
+              <span class="bg-primary/10 text-primary border border-primary/20 text-[10px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
+                Bienvenido, ${user ? user.nombre : 'Usuario'}
+              </span>
+              <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                Panel de Control de <span class="text-primary">Obrax</span>
+              </h1>
+              <p class="text-sm text-slate-650 leading-relaxed">
+                Estás operando con el rol de <strong class="text-slate-800">${roleName}</strong>. Aquí puedes monitorear rendimientos, administrar inventarios, gestionar operarios y realizar auditorías completas en obra.
+              </p>
+              <div class="pt-2 flex flex-wrap gap-3 justify-center md:justify-start">
+                <button onclick="setActiveTab('dashboard')" class="bg-primary hover:bg-primary-dark text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center gap-2">
+                  <i data-lucide="bar-chart-3" class="w-4 h-4 text-accent"></i>
+                  Ver Rendimientos
+                </button>
+                <a href="#changelog" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-4 py-2.5 rounded-xl transition-all border border-slate-200 flex items-center gap-2">
+                  <i data-lucide="bell" class="w-4 h-4"></i>
+                  Novedades
+                </a>
+              </div>
+            </div>
+            
+            <!-- Large Obrax Logo Container -->
+            <div class="relative z-10 bg-white p-4 rounded-3xl border border-slate-200 shadow-lg w-full max-w-[280px] shrink-0 flex items-center justify-center">
+              <img src="logo_obrax_transparent.png" alt="Obrax Logo" class="h-28 object-contain">
+            </div>
+          </div>
+
+          <!-- Main Layout: Updates on the Left, Help Manual on the Right -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Column 1 & 2: Updates and Changelog -->
+            <div class="lg:col-span-2 space-y-6">
+              <div class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-5">
+                <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100" id="changelog">
+                  <i data-lucide="sparkles" class="w-5 h-5 text-accent"></i>
+                  Últimas Actualizaciones y Novedades del Software
+                </h3>
+                
+                <div class="space-y-6">
+                  <!-- Update 1 -->
+                  <div class="border-l-4 border-primary pl-4 py-1 space-y-1.5">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold bg-primary/10 text-primary px-2.5 py-0.5 rounded-md">v2.4</span>
+                      <span class="text-[10px] text-slate-500 font-bold">25 de Mayo, 2026</span>
+                    </div>
+                    <h4 class="font-extrabold text-sm text-slate-900">Operaciones para Administrador & Nueva Interfaz Obrax</h4>
+                    <p class="text-xs text-slate-650 leading-relaxed">
+                      Se habilita el acceso completo a la pantalla de <strong>Operaciones Bodega</strong> para el rol Administrador. Además, se finaliza el cambio de marca a <strong>Obrax</strong> con una estética industrial clara, bordes de alto contraste para visibilidad bajo luz solar directa, y un menú de navegación tipo <strong>Sidebar</strong> lateral responsivo (drawer en dispositivos móviles).
+                    </p>
+                  </div>
+
+                  <!-- Update 2 -->
+                  <div class="border-l-4 border-slate-300 pl-4 py-1 space-y-1.5">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-md">v2.3</span>
+                      <span class="text-[10px] text-slate-500 font-bold">22 de Mayo, 2026</span>
+                    </div>
+                    <h4 class="font-extrabold text-sm text-slate-900">Trazabilidad Total de Operarios y Reinicio Rápido</h4>
+                    <p class="text-xs text-slate-650 leading-relaxed">
+                      Se integra auditoría de usuarios a las salidas y entradas de inventario en el Log de Obra. Se implementa el botón de <strong>"Reiniciar App"</strong> en el encabezado global para forzar la actualización de caché, y se introduce la validación de formato de correo obligatorio en logins con simulador de notificaciones por email.
+                    </p>
+                  </div>
+
+                  <!-- Update 3 -->
+                  <div class="border-l-4 border-slate-300 pl-4 py-1 space-y-1.5">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-md">v2.2</span>
+                      <span class="text-[10px] text-slate-500 font-bold">18 de Mayo, 2026</span>
+                    </div>
+                    <h4 class="font-extrabold text-sm text-slate-900">Sincronización Offline (PWA)</h4>
+                    <p class="text-xs text-slate-650 leading-relaxed">
+                      Se añade soporte PWA completo con cola offline. El sistema detecta automáticamente la pérdida de red, almacena de forma local los reportes de consumo e ingresos, y los sincroniza de manera automática al recuperar la conexión.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Software Info & Best Practices -->
+              <div class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4">
+                <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2 pb-2 border-b border-slate-100">
+                  <i data-lucide="heart" class="w-5 h-5 text-red-500"></i>
+                  Buenas Prácticas para el Uso de Obrax
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-150 space-y-1">
+                    <div class="flex items-center gap-2 font-bold text-xs text-slate-800">
+                      <i data-lucide="wifi-off" class="w-4 h-4 text-primary"></i>
+                      Uso sin Internet
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                      No te preocupes si pierdes la señal en la fosa o bodega. Obrax guardará tus transacciones en la cola local y las subirá automáticamente cuando salgas a la superficie.
+                    </p>
+                  </div>
+                  <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-150 space-y-1">
+                    <div class="flex items-center gap-2 font-bold text-xs text-slate-800">
+                      <i data-lucide="scale" class="w-4 h-4 text-primary"></i>
+                      Definir Recetas Claras
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                      Antes de reportar avances, asegúrate de crear las "Recetas de Obra". Esto le permitirá al sistema comparar el gasto real con el teórico y alertar sobre pérdidas de cemento o acero.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Column 3: How to use Accordion & FAQ -->
+            <div class="space-y-6">
+              <div class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-5">
+                <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                  <i data-lucide="book-open" class="w-5 h-5 text-primary"></i>
+                  Guía de Uso del Sistema
+                </h3>
+                
+                <div class="space-y-3">
+                  <!-- Collapsible Item 1 -->
+                  <details class="group bg-slate-50 rounded-2xl border border-slate-200 open:ring-1 open:ring-primary/20">
+                    <summary class="flex justify-between items-center p-4 cursor-pointer select-none text-xs font-bold text-slate-800">
+                      <span>¿Cómo reporto consumos?</span>
+                      <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-300 group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-4 pb-4 text-[11px] text-slate-650 leading-relaxed border-t border-slate-200/50 pt-2">
+                      Dirígete a <strong>"Operaciones Bodega"</strong> en el Sidebar. Selecciona el insumo o activo fijo, el proyecto de destino, digita la cantidad exacta y añade una nota opcional. Presiona el botón de guardar para registrar la salida.
+                    </div>
+                  </details>
+
+                  <!-- Collapsible Item 2 -->
+                  <details class="group bg-slate-50 rounded-2xl border border-slate-200 open:ring-1 open:ring-primary/20">
+                    <summary class="flex justify-between items-center p-4 cursor-pointer select-none text-xs font-bold text-slate-800">
+                      <span>¿Cómo agrego un gerente?</span>
+                      <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-300 group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-4 pb-4 text-[11px] text-slate-650 leading-relaxed border-t border-slate-200/50 pt-2">
+                      Si eres Administrador, ve a <strong>"Gestión de Gerentes"</strong>, completa el formulario con el correo del gerente (obligatorio) y su contraseña de acceso. Al registrarlo, el sistema le asignará un espacio de operaciones seguro.
+                    </div>
+                  </details>
+
+                  <!-- Collapsible Item 3 -->
+                  <details class="group bg-slate-50 rounded-2xl border border-slate-200 open:ring-1 open:ring-primary/20">
+                    <summary class="flex justify-between items-center p-4 cursor-pointer select-none text-xs font-bold text-slate-800">
+                      <span>¿Qué es la alerta de desviación?</span>
+                      <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-300 group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-4 pb-4 text-[11px] text-slate-650 leading-relaxed border-t border-slate-200/50 pt-2">
+                      Es un indicador visual (semáforo) en el panel de <strong>"Rendimientos"</strong>. Si el consumo de material de un proyecto supera en más de un 10% lo estipulado en la tipología teórica, se pintará en amarillo; si supera el 20%, se pintará en rojo.
+                    </div>
+                  </details>
+
+                  <!-- Collapsible Item 4 -->
+                  <details class="group bg-slate-50 rounded-2xl border border-slate-200 open:ring-1 open:ring-primary/20">
+                    <summary class="flex justify-between items-center p-4 cursor-pointer select-none text-xs font-bold text-slate-800">
+                      <span>¿Cómo sincronizo la cola offline?</span>
+                      <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-300 group-open:rotate-180"></i>
+                    </summary>
+                    <div class="px-4 pb-4 text-[11px] text-slate-650 leading-relaxed border-t border-slate-200/50 pt-2">
+                      No es necesario hacerlo manualmente. El sistema monitorea la red en segundo plano. Cuando el indicador de red superior cambie a verde ("En Línea"), Obrax subirá automáticamente la cola acumulada.
+                    </div>
+                  </details>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // ==============================================================================
+    // RENDERIZADO GENERAL Y VISTAS DE ROL
+    // ==============================================================================
+
+    function renderApp() {
+      const loginContainer = document.getElementById('login-container');
+      const appLayout = document.getElementById('app-layout');
+      const navbar = document.getElementById('global-navbar');
+      const container = document.getElementById('app-container');
+      
+      if (!AppState.currentUser) {
+        loginContainer.classList.remove('hidden');
+        appLayout.classList.add('hidden');
+        navbar.classList.add('hidden');
+        renderLoginPage(loginContainer);
+        return;
+      }
+      
+      loginContainer.classList.add('hidden');
+      appLayout.classList.remove('hidden');
+      navbar.classList.remove('hidden');
+      
+      updateOfflineBadge();
+      renderSidebar();
+      syncSimulatorDropdowns();
+      
+      // Si la empresa actual seleccionada está inactiva y no somos SuperAdmin, bloquear interacción general
+      const isCompanyInactive = AppState.currentRole !== 'SUPERADMIN' && AppState.currentEmpresaId && 
+        AppState.empresas.find(e => e.id === AppState.currentEmpresaId)?.activo === false;
+        
+      if (isCompanyInactive) {
+        container.innerHTML = `
+          <div class="flex flex-col items-center justify-center py-20 text-center">
+            <div class="bg-white p-8 rounded-full border border-red-200 text-red-650 mb-6 shadow-sm">
+              <i data-lucide="lock" class="w-16 h-16"></i>
+            </div>
+            <h3 class="text-2xl font-extrabold text-slate-900 mb-2">Panel Suspendido</h3>
+            <p class="text-slate-650 max-w-md">La constructora asociada a esta cuenta se encuentra temporalmente inactivada. Contacte al propietario de la plataforma para más detalles.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      if (AppState.currentRole === 'SUPERADMIN') {
+        renderSuperAdmin(container);
+      } else if (AppState.currentRole === 'ADMIN') {
+        renderEmpresaAdmin(container);
+      } else if (AppState.currentRole === 'GERENTE') {
+        renderGerenteProyecto(container);
+      }
+      
+      lucide.createIcons();
+    }
+
+        // ------------------------------------------------------------------------------
+    // FASE 1: RENDER PROPIETARIO SAAS
+    function renderSuperAdmin(container) {
+      if (AppState.activeTab === 'home') {
+        renderHomeView(container);
+        return;
+      }
+      const activeCount = AppState.empresas.filter(e => e.activo).length;
+      const inactiveCount = AppState.empresas.filter(e => !e.activo).length;
+      const companyToEdit = AppState.editingEmpresaId ? AppState.empresas.find(e => e.id === AppState.editingEmpresaId) : null;
+
+      const empresasFiltradas = AppState.empresas.filter(emp => {
+        const matchesSearch = emp.nombre.toLowerCase().includes(AppState.searchEmpresas.toLowerCase()) ||
+                              emp.nit.includes(AppState.searchEmpresas) ||
+                              emp.responsable.toLowerCase().includes(AppState.searchEmpresas.toLowerCase());
+                              
+        if (AppState.filtroEstadoEmpresa === 'Activas') return matchesSearch && emp.activo;
+        if (AppState.filtroEstadoEmpresa === 'Inactivas') return matchesSearch && !emp.activo;
+        return matchesSearch;
+      });
+
+      container.innerHTML = `
+        <div class="space-y-6 animate-fade-in">
+          <!-- Banner Superior / Info -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-10 -mt-10"></div>
+            <div class="relative z-10">
+              <h2 class="text-2xl font-extrabold text-slate-900 flex items-center gap-3">
+                <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="shield-check" class="w-6 h-6"></i></span>
+                Obrax Central SaaS
+              </h2>
+              <p class="text-slate-500 mt-1.5 text-xs font-medium">Panel de administración global de constructoras aliadas y estados de facturación</p>
+            </div>
+            <div class="mt-4 md:mt-0 flex gap-3 relative z-10">
+              <span class="px-4 py-2 bg-emerald-50 text-emerald-700 rounded-2xl text-xs font-extrabold border border-emerald-250 flex items-center gap-1.5 shadow-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                Activas: ${activeCount}
+              </span>
+              <span class="px-4 py-2 bg-red-50 text-red-700 rounded-2xl text-xs font-extrabold border border-red-250 flex items-center gap-1.5 shadow-sm">
+                Inactivas: ${inactiveCount}
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            
+            <!-- Columna 1: Registro/Edición de Empresa -->
+            <div class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm relative overflow-hidden flex flex-col h-fit">
+              <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+                <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="${companyToEdit ? 'pencil' : 'plus-circle'}" class="w-4 h-4"></i></span>
+                ${companyToEdit ? 'Editar Empresa' : 'Registrar Nueva Empresa'}
+              </h3>
+              
+              <form id="form-crear-empresa" onsubmit="crearEmpresaHandler(event)" class="space-y-4">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Nombre de la Constructora *</label>
+                  <input type="text" id="org-nombre" required value="${companyToEdit ? companyToEdit.nombre : ''}" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="Ej: Desarrollos del Norte S.A.S.">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">NIT de la Empresa *</label>
+                  <input type="text" id="org-nit" required value="${companyToEdit ? companyToEdit.nit : ''}" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="Ej: 901.445.882-3">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Persona Responsable (Administrador) *</label>
+                  <input type="text" id="org-responsable" required value="${companyToEdit ? companyToEdit.responsable : ''}" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="Ej: Diana Valencia">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Correo Electrónico *</label>
+                    <input type="email" id="org-correo" required value="${companyToEdit ? companyToEdit.correo : ''}" class="w-full bg-white border border-slate-350 rounded-xl px-3 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="gerente@empresa.com">
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Celular *</label>
+                    <input type="tel" id="org-celular" required value="${companyToEdit ? companyToEdit.celular : ''}" class="w-full bg-white border border-slate-350 rounded-xl px-3 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="Ej: 3204567890">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Contraseña del Administrador ${companyToEdit ? '(Opcional)' : '*'}</label>
+                  <input type="password" id="org-password" ${companyToEdit ? '' : 'required'} class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="${companyToEdit ? 'Dejar en blanco para conservar actual' : 'Establezca la contraseña inicial'}">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Dirección Física *</label>
+                  <input type="text" id="org-direccion" required value="${companyToEdit ? companyToEdit.direccion : ''}" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="Ej: Calle 93 #12-40, Of. 302">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Fecha de Suscripción *</label>
+                  <input type="date" id="org-fecha" required value="${companyToEdit ? companyToEdit.suscripcionInicio : ''}" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1.5 tracking-wider uppercase">Modalidad de Servicio *</label>
+                    <select id="org-modalidad" required onchange="onModalidadChange(this.value)" class="w-full bg-white border border-slate-350 rounded-xl px-3 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
+                      <option value="plataforma" \${companyToEdit && companyToEdit.modalidad === 'plataforma' ? 'selected' : ''}>Solo Plataforma</option>
+                      <option value="administrado" \${companyToEdit && companyToEdit.modalidad === 'administrado' ? 'selected' : ''}>Servicio Administrado</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1.5 tracking-wider uppercase">Tarifa Semestral (COP) *</label>
+                    <input type="number" id="org-tarifa" required value="\${companyToEdit ? (companyToEdit.tarifa || 450000) : 450000}" class="w-full bg-white border border-slate-350 rounded-xl px-3 py-3 text-slate-800 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
+                  </div>
+                </div>
+                <div class="flex gap-3">
+                  ${companyToEdit ? `
+                    <button type="button" onclick="cancelarEdicionHandler()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 px-4 rounded-xl transition-all active:scale-[0.98] flex justify-center items-center gap-2 mt-4 text-xs tracking-wider uppercase">
+                      <span>Cancelar</span>
+                      <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                  ` : ''}
+                  <button type="submit" class="flex-grow bg-accent hover:bg-accent-dark text-slate-900 font-extrabold py-3.5 px-4 rounded-xl transition-all shadow-md active:scale-[0.98] flex justify-center items-center gap-2 mt-4 text-xs tracking-wider uppercase">
+                    <span>${companyToEdit ? 'Guardar' : 'Registrar'}</span>
+                    <i data-lucide="${companyToEdit ? 'save' : 'plus'}" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Columna 2 y 3: Directorio de Empresas -->
+            <div class="xl:col-span-2 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col min-h-[480px]">
+              
+              <!-- Buscador y Filtros -->
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="building-2" class="w-4 h-4"></i></span>
+                  Directorio de Empresas
+                </h3>
+                
+                <div class="flex flex-wrap items-center gap-3">
+                  <!-- Buscador -->
+                  <div class="relative min-w-[220px] w-full sm:w-auto">
+                    <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" oninput="onSearchEmpresas(this.value)" value="${AppState.searchEmpresas}" class="bg-white border border-slate-350 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-800 focus:outline-none focus:border-primary w-full" placeholder="Buscar por Nombre, NIT o Dueño...">
+                  </div>
+                  
+                  <!-- Filtro de Estado -->
+                  <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-[10px] font-bold">
+                    ${['Todos', 'Activas', 'Inactivas'].map(est => `
+                      <button onclick="onFiltroEstadoEmpresaChange('${est}')" class="px-3 py-1.5 rounded-lg transition-colors ${AppState.filtroEstadoEmpresa === est ? 'bg-white text-slate-950 border border-slate-200 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">
+                        ${est}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tabla de Empresas -->
+              <div class="flex-1 overflow-x-auto rounded-2xl border border-slate-200 custom-scroll">
+                <table class="w-full text-xs text-left">
+                  <thead class="text-[10px] font-bold text-slate-500 uppercase bg-slate-50 border-b border-slate-200 tracking-wider">
+                    <tr>
+                      <th class="px-5 py-4">Empresa & NIT</th>
+                      <th class="px-5 py-4">Responsable & Contacto</th>
+                      <th class="px-5 py-4">Servicio / Tarifa Semestral</th>
+                      <th class="px-5 py-4">Próximo Vencimiento</th>
+                      <th class="px-5 py-4 text-center">Acciones / Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-250 bg-white">
+                    ${empresasFiltradas.length === 0 ? `
+                      <tr>
+                        <td colspan="5" class="px-5 py-12 text-center text-slate-400">
+                          <i data-lucide="info" class="w-10 h-10 mx-auto mb-3 opacity-30"></i>
+                          No se encontraron constructoras que coincidan con la búsqueda.
+                        </td>
+                      </tr>
+                    ` : empresasFiltradas.map(emp => `
+                      <tr class="hover:bg-slate-50/80 transition-colors ${!emp.activo ? 'opacity-60 bg-red-50/20' : ''}">
+                        <td class="px-5 py-4">
+                          <div class="font-extrabold text-sm text-slate-900">${emp.nombre}</div>
+                          <div class="text-[10px] text-slate-500 mt-0.5">NIT: ${emp.nit}</div>
+                        </td>
+                        <td class="px-5 py-4">
+                          <div class="font-semibold text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-[10px] font-extrabold">
+                              ${emp.responsable.charAt(0).toUpperCase()}
+                            </span>
+                            ${emp.responsable}
+                          </div>
+                          <div class="text-[10px] text-slate-500 mt-1">${emp.correo} | Cel: ${emp.celular}</div>
+                        </td>
+                        <td class="px-5 py-4">
+                          <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold \${emp.modalidad === 'administrado' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}">
+                            \${emp.modalidad === 'administrado' ? 'Servicio Administrado' : 'Solo Plataforma'}
+                          </span>
+                          <div class="font-extrabold text-slate-900 mt-1">$\${(emp.tarifa || 450000).toLocaleString('es-CO')} COP</div>
+                        </td>
+                        <td class="px-5 py-4">
+                          <div class="font-semibold \${new Date(emp.proximoPago || emp.suscripcionInicio) < new Date() ? 'text-red-650 font-bold' : 'text-slate-700'}">
+                            \${new Date(emp.proximoPago || emp.suscripcionInicio || new Date()).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' })}
+                          </div>
+                          <div class="text-[9px] text-slate-400 mt-0.5">Cobro Semestral</div>
+                        </td>
+                        <td class="px-5 py-4 text-center">
+                          <div class="flex items-center justify-center gap-3">
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${emp.activo ? 'bg-emerald-50 text-emerald-700 border-emerald-250' : 'bg-red-50 text-red-700 border-red-250'}">
+                              ${emp.activo ? 'Activa' : 'Inactiva'}
+                            </span>
+                            <button onclick="abrirCobroWompi('\${emp.id}')" class="p-2 bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-250 rounded-xl transition-all shadow-sm" title="Generar Cobro Wompi">
+                              <i data-lucide="credit-card" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="iniciarEdicionEmpresa('\${emp.id}')" class="p-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-xl transition-all shadow-sm" title="Editar Empresa">
+                              <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="toggleEmpresaEstado('${emp.id}')" class="p-2 rounded-xl transition-all shadow-sm ${emp.activo ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-250' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-250'}" title="${emp.activo ? 'Inactivar Empresa' : 'Activar Empresa'}">
+                              <i data-lucide="${emp.activo ? 'power-off' : 'power'}" class="w-4 h-4"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      `;
+    }
+
+        // Handlers SuperAdmin
+    function onSearchEmpresas(val) {
+      AppState.searchEmpresas = val;
+      renderApp();
+    }
+
+    function onFiltroEstadoEmpresaChange(est) {
+      AppState.filtroEstadoEmpresa = est;
+      renderApp();
+    }
+
+    function iniciarEdicionEmpresa(id) {
+      AppState.editingEmpresaId = id;
+      renderApp();
+    }
+
+    function cancelarEdicionHandler() {
+      AppState.editingEmpresaId = '';
+      renderApp();
+    }
+
+    function crearEmpresaHandler(e) {
+      e.preventDefault();
+      
+      const nombre = document.getElementById('org-nombre').value.trim();
+      const nit = document.getElementById('org-nit').value.trim();
+      const responsable = document.getElementById('org-responsable').value.trim();
+      const correo = document.getElementById('org-correo').value.trim();
+      const celular = document.getElementById('org-celular').value.trim();
+      const password = document.getElementById('org-password').value.trim();
+      const direccion = document.getElementById('org-direccion').value.trim();
+      const fecha = document.getElementById('org-fecha').value;
+      const modalidad = document.getElementById('org-modalidad').value;
+      const tarifa = parseInt(document.getElementById('org-tarifa').value) || 450000;
+
+      if (!nombre || !nit || !responsable || !correo || !celular || !direccion || !fecha) {
+        showToast("Por favor complete todos los campos obligatorios.", "error");
+        return;
+      }
+
+      if (!isValidEmail(correo)) {
+        showToast("El correo electrónico del responsable no tiene un formato válido.", "error");
+        return;
+      }
+
+      if (!AppState.editingEmpresaId && !password) {
+        showToast("Por favor asigne una contraseña para el administrador.", "error");
+        return;
+      }
+
+      // Validar duplicado de NIT o Correo
+      if (AppState.empresas.some(emp => emp.nit === nit && emp.id !== AppState.editingEmpresaId)) {
+        showToast(`Ya existe una empresa registrada con el NIT: ${nit}`, "error");
+        return;
+      }
+      if (AppState.empresas.some(emp => emp.correo === correo && emp.id !== AppState.editingEmpresaId)) {
+        showToast(`Ya existe una empresa registrada con el correo: ${correo}`, "error");
+        return;
+      }
+
+      if (AppState.editingEmpresaId) {
+        const emp = AppState.empresas.find(e => e.id === AppState.editingEmpresaId);
+        if (emp) {
+          // Actualizar datos de la empresa
+          emp.nombre = nombre;
+          emp.nit = nit;
+          emp.responsable = responsable;
+          emp.correo = correo;
+          emp.celular = celular;
+          emp.direccion = direccion;
+          emp.suscripcionInicio = fecha;
+          emp.modalidad = modalidad;
+          emp.tarifa = tarifa;
+          
+          // Recalcular proximoPago (+6 meses)
+          const parts = fecha.split('-');
+          const subscriptionDate = new Date(parts[0], parts[1] - 1, parts[2]);
+          subscriptionDate.setMonth(subscriptionDate.getMonth() + 6);
+          emp.proximoPago = subscriptionDate.toISOString().split('T')[0];
+
+          // Buscar y actualizar el usuario administrador asociado a esta empresa
+          const adminUser = AppState.usuarios.find(u => u.empresaId === emp.id && u.role === 'ADMIN');
+          if (adminUser) {
+            adminUser.nombre = responsable;
+            adminUser.username = correo;
+            if (password) {
+              adminUser.password = password;
+            }
+          }
+
+          // Guardar estado y limpiar modo edición
+          AppState.editingEmpresaId = '';
+          saveState();
+          
+          // Limpiar Formulario
+          document.getElementById('form-crear-empresa').reset();
+          
+          // Recargar selectores
+          populateEmpresasSelector();
+          
+          renderApp();
+          showToast(`¡Empresa "${nombre}" actualizada con éxito!`, "success");
+        }
+        return;
+      }
+
+      // Calcular proximoPago (+6 meses)
+      const parts = fecha.split('-');
+      const subscriptionDate = new Date(parts[0], parts[1] - 1, parts[2]);
+      subscriptionDate.setMonth(subscriptionDate.getMonth() + 6);
+      const proximoPago = subscriptionDate.toISOString().split('T')[0];
+
+      const id = `CON-${Date.now()}`;
+      const nuevaEmpresa = { 
+        id, 
+        nombre, 
+        nit, 
+        responsable, 
+        correo, 
+        celular, 
+        direccion, 
+        suscripcionInicio: fecha, 
+        activo: true,
+        modalidad,
+        tarifa,
+        proximoPago
+      };
+
+      // Registrar la empresa
+      AppState.empresas.unshift(nuevaEmpresa);
+      
+      // Auto-crear el usuario Administrador de esta empresa para poder simularlo
+      const userAdmin = {
+        id: `USR-${Date.now()}`,
+        nombre: responsable,
+        username: correo,
+        password: password,
+        role: 'ADMIN',
+        empresaId: id,
+        verified: false
+      };
+      AppState.usuarios.push(userAdmin);
+
+      // Auto-crear un Gerente por defecto para que la empresa no empiece vacía
+      const userGerente = {
+        id: `USR-G-${Date.now()}`,
+        nombre: `Gerente de ${nombre.split(' ')[0]}`,
+        username: `gerente.${correo.split('@')[0]}@${correo.split('@')[1] || 'empresa.com'}`,
+        role: 'GERENTE',
+        empresaId: id,
+        verified: false
+      };
+      AppState.usuarios.push(userGerente);
+
+      // Auto-crear algunos insumos base iniciales en el inventario de la nueva empresa
+      const insumo1 = {
+        id: `INV-I1-${Date.now()}`,
+        tipo: 'Insumo Consumible',
+        nombreTecnico: 'Cemento Portland Tipo 1',
+        ubicacion: 'Bodega Central',
+        frenteDeObra: 'Centro',
+        estado: 'Bodega',
+        imagen: 'https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=300&q=80',
+        cantidadActual: 100,
+        cantidadMaxima: 300,
+        unidad: 'sacos',
+        empresaId: id
+      };
+      const insumo2 = {
+        id: `INV-I2-${Date.now()}`,
+        tipo: 'Insumo Consumible',
+        nombreTecnico: 'Varilla de Acero 1/2"',
+        ubicacion: 'Bodega Principal',
+        frenteDeObra: 'Centro',
+        estado: 'Bodega',
+        imagen: 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=300&q=80',
+        cantidadActual: 200,
+        cantidadMaxima: 400,
+        unidad: 'unidades',
+        empresaId: id
+      };
+      AppState.inventarios.push(insumo1, insumo2);
+
+      saveState();
+      
+      // Limpiar Formulario
+      document.getElementById('form-crear-empresa').reset();
+      
+      // Recargar selectores
+      populateEmpresasSelector();
+      
+      renderApp();
+      showToast(`¡Empresa "${nombre}" y su Administrador registrados con éxito!`, "success");
+      mostrarCorreoVerificacion(userAdmin);
+    }
+
+    function toggleEmpresaEstado(id) {
+      const emp = AppState.empresas.find(e => e.id === id);
+      if (emp) {
+        emp.activo = !emp.activo;
+        saveState();
+        populateEmpresasSelector();
+        checkActiveCompanyStatus();
+        renderApp();
+        showToast(`Empresa "${emp.nombre}" ${emp.activo ? 'activada' : 'inactivada'} correctamente.`, emp.activo ? 'success' : 'warning');
+      }
+    }
+
+
+    // ------------------------------------------------------------------------------
+    // FASE 2: RENDER ADMINISTRADOR DE PLATAFORMA (EMPRESA)
+    // ------------------------------------------------------------------------------
+    function renderEmpresaAdmin(container) {
+      const activeEmpresa = AppState.empresas.find(e => e.id === AppState.currentEmpresaId);
+      if (!activeEmpresa) {
+        container.innerHTML = `<p class="text-slate-600 text-center py-12">Por favor seleccione una empresa activa en la barra superior.</p>`;
+        return;
+      }
+
+      if (AppState.activeTab === 'home') {
+        container.innerHTML = `
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+            <div>
+              <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="view-title">Inicio & Centro de Control</h2>
+              <p class="text-xs text-slate-500 mt-1">Constructora: <span class="font-semibold text-slate-700">${activeEmpresa.nombre}</span></p>
+            </div>
+          </div>
+          <div id="tab-content" class="space-y-6 animate-fade-in"></div>
+        `;
+        const tabContentContainer = document.getElementById('tab-content');
+        renderHomeView(tabContentContainer);
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="view-title">
+              ${AppState.activeTab === 'dashboard' ? 'Rendimientos y Desviaciones' : 
+                AppState.activeTab === 'inventario' ? 'Inventario Físico de Bodega' :
+                AppState.activeTab === 'operaciones' ? 'Operaciones de Bodega' :
+                AppState.activeTab === 'usuarios' ? 'Gestión de Gerentes de Proyecto' :
+                AppState.activeTab === 'proyectos' ? 'Gestión de Proyectos de Obra' :
+                AppState.activeTab === 'tipologias' ? 'Recetas y Tipologías de Obra' : ''}
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">Constructora: <span class="font-semibold text-slate-700">${activeEmpresa.nombre}</span></p>
+          </div>
+        </div>
+        <div id="tab-content" class="space-y-6 animate-fade-in"></div>
+      `;
+      
+      const tabContentContainer = document.getElementById('tab-content');
+      
+      if (AppState.activeTab === 'dashboard') {
+        renderEmpresaDashboard(tabContentContainer, activeEmpresa.id);
+      } else if (AppState.activeTab === 'inventario') {
+        renderInventarioView(tabContentContainer, activeEmpresa.id, false);
+      } else if (AppState.activeTab === 'usuarios') {
+        renderUsuariosView(tabContentContainer, activeEmpresa.id);
+      } else if (AppState.activeTab === 'proyectos') {
+        renderProyectosView(tabContentContainer, activeEmpresa.id, false);
+      } else if (AppState.activeTab === 'tipologias') {
+        renderTipologiasView(tabContentContainer, activeEmpresa.id, false);
+      } else if (AppState.activeTab === 'operaciones') {
+        renderOperacionesView(tabContentContainer, activeEmpresa.id, AppState.currentUser);
+      }
+    }
+
+        function setActiveTab(tabId) {
+      AppState.activeTab = tabId;
+      toggleSidebar(false);
+      renderApp();
+    }
+
+    // --- TAB: DASHBOARD / RENDIMIENTOS (ADMIN & GERENTE VERSIÓN LIGERA) ---
+    function renderEmpresaDashboard(container, empresaId) {
+      const proyectosCompany = AppState.proyectos.filter(p => p.empresaId === empresaId);
+      const totalProyectos = proyectosCompany.length;
+      
+      const alertsCount = AppState.inventarios.filter(inv => 
+        inv.empresaId === empresaId && 
+        inv.tipo === 'Insumo Consumible' && 
+        inv.cantidadActual < (inv.cantidadMaxima * 0.2)
+      ).length;
+
+      const totalMovimientos = AppState.timeline.filter(t => t.empresaId === empresaId).length;
+
+      container.innerHTML = `
+        <!-- Tarjetas de Resumen General -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-white border border-slate-200 p-6 rounded-3xl flex items-center justify-between shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-primary"></div>
+            <div>
+              <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Proyectos de Obra</p>
+              <h4 class="text-3xl font-extrabold text-slate-900 mt-1.5">${totalProyectos}</h4>
+              <p class="text-[10px] text-slate-400 mt-1 font-semibold">Proyectos activos e históricos</p>
+            </div>
+            <div class="p-4 bg-primary/10 text-primary rounded-2xl">
+              <i data-lucide="folder-kanban" class="w-8 h-8"></i>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 p-6 rounded-3xl flex items-center justify-between shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-accent"></div>
+            <div>
+              <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Alertas de Inventario</p>
+              <h4 class="text-3xl font-extrabold ${alertsCount > 0 ? 'text-accent-dark' : 'text-slate-900'} mt-1.5">${alertsCount}</h4>
+              <p class="text-[10px] text-slate-400 mt-1 font-semibold">Insumos con stock crítico (< 20%)</p>
+            </div>
+            <div class="p-4 ${alertsCount > 0 ? 'bg-accent/15 text-accent-dark' : 'bg-slate-100 text-slate-400'} rounded-2xl">
+              <i data-lucide="alert-triangle" class="w-8 h-8"></i>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 p-6 rounded-3xl flex items-center justify-between shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
+            <div>
+              <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Transacciones de Bodega</p>
+              <h4 class="text-3xl font-extrabold text-slate-900 mt-1.5">${totalMovimientos}</h4>
+              <p class="text-[10px] text-slate-400 mt-1 font-semibold">Movimientos y salidas reportadas</p>
+            </div>
+            <div class="p-4 bg-emerald-50 text-emerald-600 rounded-2xl">
+              <i data-lucide="arrow-left-right" class="w-8 h-8"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel de Rendimientos por Proyecto -->
+        <div class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-6">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></span>
+              Rendimientos de Obra y Análisis de Desviación
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">Comparativa en tiempo real de consumo real despachado frente al cálculo teórico estimado por tipología.</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            ${proyectosCompany.length === 0 ? `
+              <div class="col-span-2 text-center py-12 text-slate-450 bg-slate-50 rounded-2xl border border-slate-200">
+                <i data-lucide="folder-kanban" class="w-10 h-10 mx-auto mb-3 opacity-30"></i>
+                No hay proyectos registrados para esta constructora.
+              </div>
+            ` : proyectosCompany.map(proyecto => {
+              const tipologia = AppState.tipologias.find(t => t.id === proyecto.tipologiaId);
+              const rendimientos = calcularDesviacionProyecto(proyecto);
+              const tieneAlertas = rendimientos.some(r => r.tieneSobreconsumo);
+              const gerente = AppState.usuarios.find(u => u.id === proyecto.gerenteId);
+
+              return `
+                <div class="bg-slate-50 rounded-2xl border ${tieneAlertas ? 'border-accent/40 bg-amber-50/50' : 'border-slate-200'} p-5 flex flex-col justify-between hover:border-slate-300 transition-all">
+                  
+                  <!-- Cabecera de Proyecto -->
+                  <div class="flex justify-between items-start gap-4 pb-4 border-b border-slate-200">
+                    <div>
+                      <h4 class="font-extrabold text-base text-slate-900">${proyecto.nombre}</h4>
+                      <p class="text-[10px] text-slate-500 mt-1 font-bold">
+                        Gerente: <span class="text-slate-800 font-extrabold">${gerente ? gerente.nombre : 'Sin asignar'}</span> | Zona: <span class="text-slate-800 font-extrabold">${proyecto.localidad}</span>
+                      </p>
+                    </div>
+                    <div class="text-right">
+                      <span class="inline-block px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-700 shadow-sm">
+                        ${tipologia ? tipologia.nombre : 'Sin tipología'}
+                      </span>
+                      <div class="text-[10px] text-slate-500 mt-1.5 font-bold">
+                        Meta: <span class="text-slate-900">${proyecto.metrajeObjetivo} ${tipologia ? tipologia.unidadMedida : ''}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Cuerpo de Rendimientos -->
+                  <div class="py-4 space-y-4 flex-grow">
+                    ${rendimientos.length === 0 ? `
+                      <p class="text-slate-500 text-xs text-center py-4">No hay insumos definidos en la receta de esta tipología.</p>
+                    ` : rendimientos.map(rend => `
+                      <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs font-bold">
+                          <span class="text-slate-755">${rend.nombre}</span>
+                          <span class="text-slate-500 text-[11px]">
+                            Real: <strong class="${rend.tieneSobreconsumo ? 'text-accent-dark' : 'text-slate-800'}">${rend.real}</strong> / Teórico: ${rend.teorico} ${rend.unidad}
+                          </span>
+                        </div>
+                        
+                        <!-- Barra de Progreso -->
+                        <div class="w-full bg-slate-200 border border-slate-300 rounded-full h-2.5 overflow-hidden">
+                          <div class="h-full rounded-full transition-all duration-500 ${rend.tieneSobreconsumo ? 'bg-accent animate-pulse' : 'bg-primary'}" style="width: ${Math.min(100, rend.porcentaje)}%"></div>
+                        </div>
+
+                        <!-- Indicadores de estado -->
+                        <div class="flex justify-between items-center text-[10px] text-slate-500 font-bold">
+                          <span>${rend.porcentaje.toFixed(0)}% del estimado</span>
+                          ${rend.tieneSobreconsumo ? `
+                            <span class="text-accent-dark font-extrabold flex items-center gap-1 bg-accent/15 px-2 py-0.5 rounded-lg border border-accent/20">
+                              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 inline"></i> SOBRECONSUMO
+                            </span>
+                          ` : `
+                            <span class="text-emerald-600 flex items-center gap-0.5"><i data-lucide="check" class="w-3.5 h-3.5 inline"></i> Óptimo</span>
+                          `}
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+        // --- TAB: GESTIÓN DE USUARIOS / GERENTES DE PROYECTO (SOLO ADMIN DE EMPRESA) ---
+    function renderUsuariosView(container, empresaId) {
+      const gerentesCompany = AppState.usuarios.filter(u => u.empresaId === empresaId && u.role === 'GERENTE');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          
+          <!-- Crear Gerente -->
+          <div class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col h-fit">
+            <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="user-plus" class="w-4 h-4"></i></span>
+              Registrar Gerente
+            </h3>
+            
+            <form id="form-crear-gerente" onsubmit="crearGerenteHandler(event, '${empresaId}')" class="space-y-4">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Nombre Completo *</label>
+                <input type="text" id="gerente-nombre" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none transition-all" placeholder="Ej: Carlos Alberto Gómez">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Correo de Acceso (Usuario) *</label>
+                <input type="email" id="gerente-username" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none transition-all" placeholder="Ej: gerente.carlos@elsol.com">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Clave de Acceso Temporal *</label>
+                <input type="text" id="gerente-password" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none transition-all" placeholder="Ej: clave123">
+              </div>
+              <button type="submit" class="w-full bg-primary hover:bg-primary-dark text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-md active:scale-[0.98] flex justify-center items-center gap-2 mt-4 text-xs tracking-wider uppercase">
+                <span>Registrar Gerente</span>
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </form>
+          </div>
+
+          <!-- Listado de Gerentes -->
+          <div class="xl:col-span-2 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col">
+            <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span class="p-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100"><i data-lucide="users-round" class="w-4 h-4"></i></span>
+              Gerentes Registrados
+            </h3>
+            
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 custom-scroll flex-grow">
+              <table class="w-full text-xs text-left">
+                <thead class="text-[10px] font-bold text-slate-500 uppercase bg-slate-50 border-b border-slate-200 tracking-wider">
+                  <tr>
+                    <th class="px-5 py-4">Gerente de Proyecto</th>
+                    <th class="px-5 py-4">Usuario de Simulación</th>
+                    <th class="px-5 py-4">Proyectos a Cargo</th>
+                    <th class="px-5 py-4 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  ${gerentesCompany.length === 0 ? `
+                    <tr>
+                      <td colspan="4" class="px-5 py-12 text-center text-slate-400">
+                        No hay gerentes de proyecto registrados para esta empresa.
+                      </td>
+                    </tr>
+                  ` : gerentesCompany.map(ger => {
+                    const proyectosAsignados = AppState.proyectos.filter(p => p.gerenteId === ger.id).map(p => p.nombre);
+                    return `
+                      <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="px-5 py-4 font-bold text-slate-900 text-sm">${ger.nombre}</td>
+                        <td class="px-5 py-4 text-slate-550 font-bold">${ger.username}</td>
+                        <td class="px-5 py-4">
+                          ${proyectosAsignados.length === 0 
+                            ? '<span class="text-slate-400 italic font-medium">Ninguno</span>' 
+                            : `<div class="flex flex-wrap gap-1.5">${proyectosAsignados.map(name => `<span class="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg text-[10px] font-bold text-slate-700 truncate max-w-[150px]" title="${name}">${name}</span>`).join('')}</div>`}
+                        </td>
+                        <td class="px-5 py-4 text-center">
+                          <button onclick="eliminarGerenteHandler('${ger.id}')" class="p-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl transition-all shadow-sm" title="Eliminar Gerente">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+        function crearGerenteHandler(e, empresaId) {
+      e.preventDefault();
+      const nombre = document.getElementById('gerente-nombre').value.trim();
+      const username = document.getElementById('gerente-username').value.trim().toLowerCase();
+      const password = document.getElementById('gerente-password').value.trim();
+
+      if (!nombre || !username || !password) {
+        showToast("Complete todos los campos del formulario.", "error");
+        return;
+      }
+
+      if (!isValidEmail(username)) {
+        showToast("El usuario debe tener un formato de correo electrónico válido (ej: nombre@empresa.com).", "error");
+        return;
+      }
+
+      // Validar si username ya existe
+      if (AppState.usuarios.some(u => u.username === username)) {
+        showToast(`El usuario @${username} ya está en uso.`, "error");
+        return;
+      }
+
+      const nuevoGerente = {
+        id: `USR-G-${Date.now()}`,
+        nombre,
+        username,
+        password,
+        role: 'GERENTE',
+        empresaId,
+        verified: false
+      };
+
+      AppState.usuarios.push(nuevoGerente);
+      saveState();
+      
+      document.getElementById('form-crear-gerente').reset();
+      populateGerenteSelector();
+      renderApp();
+      showToast(`Gerente de proyecto "${nombre}" registrado con éxito.`, "success");
+      mostrarCorreoVerificacion(nuevoGerente);
+    }
+
+    function eliminarGerenteHandler(gerenteId) {
+      const ger = AppState.usuarios.find(u => u.id === gerenteId);
+      if (!ger) return;
+
+      // Validar si tiene proyectos asignados
+      const proyectosActivos = AppState.proyectos.filter(p => p.gerenteId === gerenteId);
+      if (proyectosActivos.length > 0) {
+        showToast(`No se puede eliminar a ${ger.nombre} porque tiene proyectos a cargo. Reasigne los proyectos primero.`, "error");
+        return;
+      }
+
+      if (confirm(`¿Está seguro de eliminar a @${ger.username}?`)) {
+        AppState.usuarios = AppState.usuarios.filter(u => u.id !== gerenteId);
+        saveState();
+        populateGerenteSelector();
+        renderApp();
+        showToast(`Usuario gerente eliminado correctamente.`, "success");
+      }
+    }
+
+
+    // --- TAB: GESTIÓN DE PROYECTOS (ADMIN Y GERENTE) ---
+    function renderProyectosView(container, empresaId, esGerente) {
+      const proyectosCompany = AppState.proyectos.filter(p => p.empresaId === empresaId);
+      const tipologiasCompany = AppState.tipologias.filter(t => t.empresaId === empresaId);
+      const gerentesCompany = AppState.usuarios.filter(u => u.empresaId === empresaId && u.role === 'GERENTE');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          
+          <!-- Crear Proyecto -->
+          <div class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col h-fit">
+            <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="folder-plus" class="w-4 h-4"></i></span>
+              Crear Nuevo Proyecto
+            </h3>
+            
+            <form id="form-crear-proyecto" onsubmit="crearProyectoHandler(event, '${empresaId}')" class="space-y-4">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Nombre del Proyecto *</label>
+                <input type="text" id="proj-nombre" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none transition-all" placeholder="Ej: Obra Edificio Terrana">
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Localidad / Zona *</label>
+                  <input type="text" id="proj-localidad" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none transition-all" placeholder="Ej: Sur">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Metraje Objetivo *</label>
+                  <input type="number" id="proj-metraje" min="1" step="any" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none" placeholder="Ej: 150">
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Tipología / Receta Base *</label>
+                <select id="proj-tipologia" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-700 text-sm focus:border-primary outline-none">
+                  <option value="">Seleccione Receta...</option>
+                  ${tipologiasCompany.map(t => `<option value="${t.id}">${t.nombre} (${t.unidadMedida})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Gerente Responsable *</label>
+                <select id="proj-gerente" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-700 text-sm focus:border-primary outline-none">
+                  <option value="">Seleccione Responsable...</option>
+                  ${gerentesCompany.map(g => `<option value="${g.id}">${g.nombre}</option>`).join('')}
+                </select>
+              </div>
+              <button type="submit" class="w-full bg-primary hover:bg-primary-dark text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-md active:scale-[0.98] flex justify-center items-center gap-2 mt-4 text-xs tracking-wider uppercase">
+                <span>Registrar Proyecto</span>
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </form>
+          </div>
+
+          <!-- Listado de Proyectos -->
+          <div class="xl:col-span-2 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col">
+            <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="folder-kanban" class="w-4 h-4"></i></span>
+              Proyectos Registrados
+            </h3>
+            
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 custom-scroll flex-grow">
+              <table class="w-full text-xs text-left">
+                <thead class="text-[10px] font-bold text-slate-500 uppercase bg-slate-50 border-b border-slate-200 tracking-wider">
+                  <tr>
+                    <th class="px-5 py-4">Proyecto</th>
+                    <th class="px-5 py-4">Tipología</th>
+                    <th class="px-5 py-4">Objetivo</th>
+                    <th class="px-5 py-4">Gerente Responsable</th>
+                    <th class="px-5 py-4 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  ${proyectosCompany.length === 0 ? `
+                    <tr>
+                      <td colspan="5" class="px-5 py-12 text-center text-slate-400">
+                        No hay proyectos creados aún.
+                      </td>
+                    </tr>
+                  ` : proyectosCompany.map(p => {
+                    const tip = AppState.tipologias.find(t => t.id === p.tipologiaId);
+                    const ger = AppState.usuarios.find(u => u.id === p.gerenteId);
+                    return `
+                      <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="px-5 py-4">
+                          <div class="font-bold text-slate-900 text-sm">${p.nombre}</div>
+                          <div class="text-[10px] text-slate-500 mt-0.5 font-semibold">Zona: ${p.localidad}</div>
+                        </td>
+                        <td class="px-5 py-4 text-slate-700 font-semibold">${tip ? tip.nombre : 'N/A'}</td>
+                        <td class="px-5 py-4 text-slate-900 font-bold">${p.metrajeObjetivo} ${tip ? tip.unidadMedida : ''}</td>
+                        <td class="px-5 py-4 text-slate-550 font-bold">${ger ? ger.nombre : 'Sin Gerente'}</td>
+                        <td class="px-5 py-4 text-center">
+                          <button onclick="eliminarProyectoHandler('${p.id}')" class="p-2 bg-red-50 hover:bg-red-100 text-red-650 border border-red-200 rounded-xl transition-all shadow-sm" title="Eliminar Proyecto">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+        function crearProyectoHandler(e, empresaId) {
+      e.preventDefault();
+      const nombre = document.getElementById('proj-nombre').value.trim();
+      const localidad = document.getElementById('proj-localidad').value.trim();
+      const metraje = parseFloat(document.getElementById('proj-metraje').value);
+      const tipologiaId = document.getElementById('proj-tipologia').value;
+      const gerenteId = document.getElementById('proj-gerente').value;
+
+      if (!nombre || !localidad || !metraje || !tipologiaId || !gerenteId) {
+        showToast("Complete todos los campos obligatorios.", "error");
+        return;
+      }
+
+      const nuevoProyecto = {
+        id: `PRJ-${Date.now()}`,
+        nombre,
+        localidad,
+        tipologiaId,
+        metrajeObjetivo: metraje,
+        gerenteId,
+        empresaId
+      };
+
+      AppState.proyectos.push(nuevoProyecto);
+      saveState();
+
+      document.getElementById('form-crear-proyecto').reset();
+      renderApp();
+      showToast(`Proyecto "${nombre}" creado correctamente.`, "success");
+    }
+
+    function eliminarProyectoHandler(projId) {
+      const p = AppState.proyectos.find(x => x.id === projId);
+      if (!p) return;
+
+      if (confirm(`¿Seguro que desea eliminar el proyecto "${p.nombre}"?`)) {
+        AppState.proyectos = AppState.proyectos.filter(x => x.id !== projId);
+        
+        // Opcional: limpiar movimientos del timeline asociados a este proyecto
+        AppState.timeline = AppState.timeline.filter(t => t.proyectoDestino !== p.nombre);
+        
+        saveState();
+        renderApp();
+        showToast(`Proyecto eliminado correctamente.`, "success");
+      }
+    }
+
+
+    // --- TAB: CREAR/VER RECETAS / TIPOLOGÍAS (ADMIN Y GERENTE) ---
+    // Mantiene en el dom local una lista temporal de insumos que se van agregando
+    let tempInsumosReceta = [];
+
+    function renderTipologiasView(container, empresaId, esGerente) {
+      const tipologiasCompany = AppState.tipologias.filter(t => t.empresaId === empresaId);
+      const insumosDisponibles = AppState.inventarios.filter(inv => inv.empresaId === empresaId && inv.tipo === 'Insumo Consumible');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          
+          <!-- Form Crear Receta -->
+          <div class="xl:col-span-1 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col h-fit">
+            <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="notepad-text" class="w-4 h-4"></i></span>
+              Crear Nueva Receta
+            </h3>
+            
+            <div class="space-y-4">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Nombre de la Tipología *</label>
+                <input type="text" id="recipe-nombre" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none transition-all" placeholder="Ej: Placa de Concreto C25">
+              </div>
+              
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Unidad de Medida Principal *</label>
+                <select id="recipe-unidad" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-700 text-sm focus:border-primary outline-none transition-all">
+                  <option value="m2">Metro Cuadrado (m2)</option>
+                  <option value="ml">Metro Lineal (ml)</option>
+                  <option value="m3">Metro Cúbico (m3)</option>
+                  <option value="unidad">Unidad / Pieza</option>
+                </select>
+              </div>
+
+              <!-- Subformulario Agregar Insumo -->
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <p class="text-xs font-bold text-slate-800">Añadir Insumo Requerido</p>
+                <div>
+                  <select id="recipe-insumo-select" class="w-full bg-white border border-slate-350 rounded-xl px-3 py-2 text-slate-700 text-xs focus:border-primary outline-none">
+                    <option value="">Seleccione Insumo de Bodega...</option>
+                    ${insumosDisponibles.map(inv => `<option value="${inv.nombreTecnico}" data-unidad="${inv.unidad}">${inv.nombreTecnico} (${inv.unidad})</option>`).join('')}
+                  </select>
+                </div>
+                <div class="flex space-x-2">
+                  <input type="number" id="recipe-insumo-qty" min="0.01" step="any" class="flex-grow bg-white border border-slate-350 rounded-xl px-3 py-2 text-slate-800 text-xs focus:border-primary outline-none" placeholder="Cant. Requerida">
+                  <button type="button" onclick="agregarInsumoRecetaTemporal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold px-4 py-2 rounded-xl transition-all shadow-sm active:scale-95">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Lista Temporal de Insumos -->
+              <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <p class="text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-wide">Resumen de Insumos Cargados</p>
+                <ul id="recipe-temp-list" class="space-y-1.5 max-h-32 overflow-y-auto custom-scroll">
+                  <!-- Inyectado dinámicamente -->
+                </ul>
+              </div>
+
+              <button type="button" onclick="guardarTipologiaHandler('${empresaId}')" class="w-full bg-accent hover:bg-accent-dark text-slate-900 font-extrabold py-3.5 px-4 rounded-xl transition-all shadow-sm active:scale-[0.98] flex justify-center items-center gap-2 text-xs tracking-wider uppercase">
+                <span>Guardar Receta</span>
+                <i data-lucide="save" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Listado de Recetas -->
+          <div class="xl:col-span-2 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col">
+            <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="notepad-text" class="w-4 h-4"></i></span>
+              Recetas y Tipologías de Obra
+            </h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 flex-grow">
+              ${tipologiasCompany.length === 0 ? `
+                <div class="col-span-2 text-center py-12 text-slate-450 bg-slate-50 rounded-2xl border border-slate-200">No hay tipologías registradas.</div>
+              ` : tipologiasCompany.map(t => `
+                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 hover:border-slate-350 transition-all flex flex-col justify-between shadow-sm">
+                  <div>
+                    <div class="flex justify-between items-start gap-4">
+                      <h4 class="font-extrabold text-sm text-slate-900">${t.nombre}</h4>
+                      <span class="bg-white border border-slate-200 text-[10px] font-bold px-2 py-0.5 rounded text-slate-650 shadow-sm">Por ${t.unidadMedida}</span>
+                    </div>
+                    <ul class="mt-4 space-y-1.5">
+                      ${t.insumosBase.map(ins => `
+                        <li class="flex justify-between text-xs border-b border-slate-200 pb-1 text-slate-600">
+                          <span>${ins.nombreTecnico}</span>
+                          <span class="font-extrabold text-primary">${ins.cantidadPorUnidad} ${ins.unidad}</span>
+                        </li>
+                      `).join('')}
+                    </ul>
+                  </div>
+                  <div class="mt-4 pt-3 border-t border-slate-200 flex justify-end">
+                    <button onclick="eliminarTipologiaHandler('${t.id}')" class="text-xs font-bold text-red-650 hover:text-red-750 flex items-center gap-1">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eliminar receta
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      renderRecipeTempList();
+    }
+
+        function renderRecipeTempList() {
+      const el = document.getElementById('recipe-temp-list');
+      if (!el) return;
+      el.innerHTML = '';
+      
+      if (tempInsumosReceta.length === 0) {
+        el.innerHTML = `<li class="text-[10px] text-slate-400 text-center py-3">Agrega insumos a la receta</li>`;
+        return;
+      }
+      
+      tempInsumosReceta.forEach((item, idx) => {
+        const li = document.createElement('li');
+        li.className = "flex justify-between items-center text-xs bg-white p-2.5 rounded-xl border border-slate-200";
+        li.innerHTML = `
+          <span class="text-slate-800 truncate mr-2 font-bold">${item.nombreTecnico}</span>
+          <div class="flex items-center space-x-3 shrink-0">
+            <span class="font-extrabold text-primary">${item.cantidadPorUnidad} ${item.unidad}</span>
+            <button onclick="removerInsumoRecetaTemporal(${idx})" class="text-red-600 hover:text-red-750 p-1 hover:bg-red-50 rounded-lg">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+        el.appendChild(li);
+      });
+      lucide.createIcons();
+    }
+
+        function agregarInsumoRecetaTemporal() {
+      const select = document.getElementById('recipe-insumo-select');
+      const qtyInput = document.getElementById('recipe-insumo-qty');
+      
+      const nombre = select.value;
+      const qty = parseFloat(qtyInput.value);
+      
+      if (!nombre || isNaN(qty) || qty <= 0) {
+        showToast("Seleccione un insumo y digite una cantidad válida.", "error");
+        return;
+      }
+
+      const option = select.options[select.selectedIndex];
+      const unidad = option.getAttribute('data-unidad') || 'und';
+
+      // Verificar si ya está en la lista
+      if (tempInsumosReceta.some(i => i.nombreTecnico === nombre)) {
+        showToast("Este insumo ya se encuentra agregado a la receta.", "error");
+        return;
+      }
+
+      tempInsumosReceta.push({
+        nombreTecnico: nombre,
+        cantidadPorUnidad: qty,
+        unidad
+      });
+
+      qtyInput.value = '';
+      select.value = '';
+      renderRecipeTempList();
+    }
+
+    function removerInsumoRecetaTemporal(idx) {
+      tempInsumosReceta.splice(idx, 1);
+      renderRecipeTempList();
+    }
+
+    function guardarTipologiaHandler(empresaId) {
+      const nombre = document.getElementById('recipe-nombre').value.trim();
+      const unidad = document.getElementById('recipe-unidad').value;
+
+      if (!nombre) {
+        showToast("Escriba el nombre de la tipología.", "error");
+        return;
+      }
+
+      if (tempInsumosReceta.length === 0) {
+        showToast("Debe añadir al menos un insumo a la receta.", "error");
+        return;
+      }
+
+      const nuevaTipologia = {
+        id: `TIP-${Date.now()}`,
+        nombre,
+        unidadMedida: unidad,
+        insumosBase: [...tempInsumosReceta],
+        empresaId
+      };
+
+      AppState.tipologias.push(nuevaTipologia);
+      saveState();
+
+      // Reset
+      tempInsumosReceta = [];
+      renderApp();
+      showToast(`Receta "${nombre}" guardada con éxito.`, "success");
+    }
+
+    function eliminarTipologiaHandler(tipId) {
+      const tip = AppState.tipologias.find(t => t.id === tipId);
+      if (!tip) return;
+
+      // Validar si algún proyecto usa esta tipología
+      const proyectosUsando = AppState.proyectos.filter(p => p.tipologiaId === tipId);
+      if (proyectosUsando.length > 0) {
+        showToast(`No se puede eliminar la receta porque está asignada a los proyectos: ${proyectosUsando.map(p=>p.nombre).join(', ')}.`, "error");
+        return;
+      }
+
+      if (confirm(`¿Eliminar la receta "${tip.nombre}"?`)) {
+        AppState.tipologias = AppState.tipologias.filter(t => t.id !== tipId);
+        saveState();
+        renderApp();
+        showToast(`Receta eliminada correctamente.`, "success");
+      }
+    }
+
+
+    // --- COMÚN: RENDER INVENTARIO GRID (ADMIN Y GERENTE) ---
+    function renderInventarioView(container, empresaId, esGerente) {
+      const inventarioCompany = AppState.inventarios.filter(inv => inv.empresaId === empresaId);
+      
+      const filteredInv = inventarioCompany.filter(item => {
+        const matchesFrente = AppState.filtroFrente === 'Todos' || item.frenteDeObra === AppState.filtroFrente;
+        const matchesSearch = item.nombreTecnico.toLowerCase().includes(AppState.searchInventario.toLowerCase()) || 
+                              item.id.toLowerCase().includes(AppState.searchInventario.toLowerCase()) ||
+                              item.ubicacion.toLowerCase().includes(AppState.searchInventario.toLowerCase());
+        return matchesFrente && matchesSearch;
+      });
+
+      container.innerHTML = `
+        <!-- Filtros superiores -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          
+          <!-- Frente de Obra Filtros -->
+          <div class="flex items-center space-x-2 overflow-x-auto custom-scroll py-1">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">Frente de Obra:</span>
+            <div class="flex space-x-1.5">
+              ${['Todos', 'Norte', 'Sur', 'Centro'].map(f => `
+                <button onclick="setFiltroFrente('${f}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  AppState.filtroFrente === f 
+                    ? 'bg-primary text-white shadow-sm' 
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+                }">
+                  ${f}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Buscador -->
+          <div class="relative min-w-[280px] w-full md:w-auto">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" oninput="onSearchInventario(this.value)" value="${AppState.searchInventario}" class="bg-white border border-slate-350 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-primary w-full" placeholder="Buscar por Nombre, ID, Ubicación...">
+          </div>
+        </div>
+
+        <!-- Grid de Items -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          ${filteredInv.length === 0 ? `
+            <div class="col-span-full text-center py-12 text-slate-450 bg-white border border-slate-200 rounded-3xl">
+              No se encontraron elementos de inventario.
+            </div>
+          ` : filteredInv.map(activo => {
+            const esInsumo = activo.tipo === "Insumo Consumible";
+            let porcentajeStock = 0;
+            let requiereReabastecimiento = false;
+            
+            if (esInsumo && activo.cantidadMaxima) {
+              porcentajeStock = (activo.cantidadActual / activo.cantidadMaxima) * 100;
+              requiereReabastecimiento = porcentajeStock < 20;
+            }
+
+            return `
+              <div class="bg-white rounded-2xl overflow-hidden border border-slate-200 hover:border-slate-350 transition-all flex flex-col group relative shadow-sm">
+                
+                <!-- Imagen e Insignia -->
+                <div class="h-44 w-full relative bg-slate-50 shrink-0 border-b border-slate-100">
+                  <img src="${activo.imagen}" alt="${activo.nombreTecnico}" class="w-full h-full object-cover opacity-80 group-hover:opacity-95 transition-opacity" onerror="this.src='https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=300&q=80'">
+                  <div class="absolute top-3 right-3">
+                    <span class="px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase tracking-wider shadow shadow-slate-900/10 border bg-white/95 text-slate-700 border-slate-200">
+                      ${esInsumo ? 'Insumo' : activo.estado}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Info Detalle -->
+                <div class="p-5 flex flex-col flex-grow justify-between">
+                  <div class="space-y-2">
+                    <h4 class="font-extrabold text-base text-slate-900 truncate">${activo.nombreTecnico}</h4>
+                    <div class="flex items-center text-slate-500 text-xs gap-1.5 font-bold">
+                      <i data-lucide="map-pin" class="w-4 h-4 text-slate-400"></i>
+                      <span class="truncate">${activo.ubicacion}</span>
+                    </div>
+                  </div>
+
+                  ${esInsumo ? `
+                    <div class="mt-4 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+                      <div class="flex justify-between text-[10px] font-bold">
+                        <span class="${requiereReabastecimiento ? 'text-accent-dark' : 'text-slate-500'} uppercase">Stock Disponible</span>
+                        <span class="text-slate-900">${activo.cantidadActual} / ${activo.cantidadMaxima} ${activo.unidad}</span>
+                      </div>
+                      <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden border border-slate-300">
+                        <div class="h-2 rounded-full transition-all duration-500 ${requiereReabastecimiento ? 'bg-accent animate-pulse' : 'bg-primary'}" style="width: ${Math.max(0, Math.min(100, porcentajeStock))}%"></div>
+                      </div>
+                      ${requiereReabastecimiento ? `
+                        <p class="text-[9px] text-accent-dark font-extrabold flex items-center gap-1">
+                          <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Stock Crítico (Reabastecer)
+                        </p>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+
+                  <!-- Detalle de ID y Frente -->
+                  <div class="mt-5 pt-3 border-t border-slate-100 flex justify-between text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                    <span>ID: ${activo.id}</span>
+                    <span>Frente: ${activo.frenteDeObra}</span>
+                  </div>
+                </div>
+
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+        function setFiltroFrente(frente) {
+      AppState.filtroFrente = frente;
+      renderApp();
+    }
+
+    function onSearchInventario(val) {
+      AppState.searchInventario = val;
+      renderApp();
+    }
+
+
+    // ------------------------------------------------------------------------------
+    // FASE 3: RENDER GERENTE DE PROYECTO (CON RESTRICCIONES)
+    // ------------------------------------------------------------------------------
+    function renderGerenteProyecto(container) {
+      const activeEmpresa = AppState.empresas.find(e => e.id === AppState.currentEmpresaId);
+      if (!activeEmpresa) {
+        container.innerHTML = `<p class="text-slate-650 text-center py-12">Seleccione una empresa en la barra superior.</p>`;
+        return;
+      }
+
+      const activeGerente = AppState.usuarios.find(u => u.id === AppState.currentGerenteId && u.empresaId === AppState.currentEmpresaId);
+
+      if (AppState.activeTab === 'home') {
+        container.innerHTML = `
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+            <div>
+              <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="view-title">Inicio</h2>
+              <p class="text-xs text-slate-500 mt-1">Gerente: <span class="font-semibold text-slate-700">${activeGerente ? activeGerente.nombre : 'Sin asignar'}</span> | Constructora: <span class="font-semibold text-slate-700">${activeEmpresa.nombre}</span></p>
+            </div>
+          </div>
+          <div id="tab-content" class="space-y-6 animate-fade-in"></div>
+        `;
+        const tabContentContainer = document.getElementById('tab-content');
+        renderHomeView(tabContentContainer);
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight" id="view-title">
+              ${AppState.activeTab === 'dashboard' ? 'Rendimientos de Obra' : 
+                AppState.activeTab === 'inventario' ? 'Inventario de Obra' :
+                AppState.activeTab === 'operaciones' ? 'Reportar Movimiento / Bodega' :
+                AppState.activeTab === 'proyectos' ? 'Gestión de Proyectos' :
+                AppState.activeTab === 'tipologias' ? 'Recetas de Obra' : ''}
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">Gerente: <span class="font-semibold text-slate-700">${activeGerente ? activeGerente.nombre : 'Sin asignar'}</span> | Constructora: <span class="font-semibold text-slate-700">${activeEmpresa.nombre}</span></p>
+          </div>
+        </div>
+        <div id="tab-content" class="space-y-6 animate-fade-in"></div>
+      `;
+      
+      const tabContentContainer = document.getElementById('tab-content');
+
+      if (!activeGerente) {
+        tabContentContainer.innerHTML = `
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center text-amber-800">
+            <i data-lucide="alert-circle" class="w-12 h-12 mx-auto mb-4 text-amber-600"></i>
+            <h4 class="font-extrabold text-lg mb-1">Sin Cuenta de Gerente</h4>
+            <p class="text-xs text-amber-700">No hay gerentes de proyecto registrados en la empresa actual. Registre una cuenta desde el rol "Empresa Admin" para poder simular las operaciones.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+      
+      if (AppState.activeTab === 'dashboard') {
+        renderEmpresaDashboard(tabContentContainer, activeEmpresa.id);
+      } else if (AppState.activeTab === 'inventario') {
+        renderInventarioView(tabContentContainer, activeEmpresa.id, true);
+      } else if (AppState.activeTab === 'operaciones') {
+        renderOperacionesView(tabContentContainer, activeEmpresa.id, activeGerente);
+      } else if (AppState.activeTab === 'proyectos') {
+        renderProyectosView(tabContentContainer, activeEmpresa.id, true);
+      } else if (AppState.activeTab === 'tipologias') {
+        renderTipologiasView(tabContentContainer, activeEmpresa.id, true);
+      }
+    }
+
+        // --- TAB: OPERACIONES DE BODEGA / MOVIMIENTOS (EXCLUSIVO GERENTE/OPERACIONES) ---
+    function renderOperacionesView(container, empresaId, gerenteObj) {
+      const inventarios = AppState.inventarios.filter(inv => inv.empresaId === empresaId);
+      const proyectos = AppState.proyectos.filter(p => p.empresaId === empresaId);
+      const timelineLocal = AppState.timeline.filter(t => t.empresaId === empresaId);
+      
+      const activosBodega = inventarios.filter(i => i.tipo === 'Activo Fijo' && i.estado === 'Bodega');
+      const insumosDisponibles = inventarios.filter(i => i.tipo === 'Insumo Consumible' && i.cantidadActual > 0);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          
+          <!-- Lado Izquierdo: Formularios Salida y Abastecimiento -->
+          <div class="space-y-6 xl:col-span-1 flex flex-col">
+            
+            <!-- Selector de Operación (Salida vs Entrada) -->
+            <div class="flex bg-slate-100 border border-slate-200 p-1 rounded-2xl shadow-sm shrink-0">
+              <button onclick="setSubTabOperacion('salida')" id="btn-subtab-salida" class="flex-1 py-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 bg-primary text-white shadow-sm">
+                <i data-lucide="package-search" class="w-4 h-4"></i>
+                Salida / Consumo
+              </button>
+              <button onclick="setSubTabOperacion('entrada')" id="btn-subtab-entrada" class="flex-1 py-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 text-slate-500 hover:text-slate-800">
+                <i data-lucide="box" class="w-4 h-4"></i>
+                Abastecimiento
+              </button>
+            </div>
+
+            <!-- Form 1: Reportar Salida / Despacho -->
+            <div id="form-salida-container" class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4 flex-grow">
+              <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                <span class="text-primary"><i data-lucide="package-search" class="w-5 h-5"></i></span>
+                Reportar Salida
+              </h3>
+              
+              <form onsubmit="registrarSalidaHandler(event, '${empresaId}', '${gerenteObj.nombre}')" class="space-y-4">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Seleccionar Recurso *</label>
+                  <select id="salida-recurso" required onchange="onSalidaRecursoChange(this.value, '${empresaId}')" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-850 text-sm focus:border-primary outline-none">
+                    <option value="">Seleccione Activo o Insumo...</option>
+                    <optgroup label="Equipos en Bodega">
+                      ${activosBodega.map(a => `<option value="${a.id}" data-tipo="activo">${a.id} - ${a.nombreTecnico}</option>`).join('')}
+                    </optgroup>
+                    <optgroup label="Insumos Disponibles">
+                      ${insumosDisponibles.map(i => `<option value="${i.id}" data-tipo="insumo">${i.nombreTecnico} (Disp: ${i.cantidadActual} ${i.unidad})</option>`).join('')}
+                    </optgroup>
+                  </select>
+                </div>
+
+                <!-- Campo Cantidad -->
+                <div id="salida-qty-container" class="hidden">
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase" id="salida-qty-label">Cantidad a Retirar *</label>
+                  <input type="number" id="salida-qty" min="0.01" step="any" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none" placeholder="Digite cantidad...">
+                </div>
+
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Proyecto Destino *</label>
+                  <select id="salida-proyecto" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-700 text-sm focus:border-primary outline-none">
+                    <option value="">Seleccione Proyecto...</option>
+                    ${proyectos.map(p => `<option value="${p.nombre}">${p.nombre} (${p.localidad})</option>`).join('')}
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Nota / Desafío Técnico *</label>
+                  <textarea id="salida-nota" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none h-20 resize-none" placeholder="Describa el motivo, ej: Vaciado de losa, etc."></textarea>
+                </div>
+
+                <button type="submit" class="w-full bg-primary hover:bg-primary-dark text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-sm active:scale-[0.98] flex justify-center items-center gap-2 mt-4 text-xs tracking-wider uppercase">
+                  <span id="btn-salida-text">Reportar Despacho</span>
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+              </form>
+            </div>
+
+            <!-- Form 2: Registrar Entrada / Abastecimiento (Oculto por defecto) -->
+            <div id="form-entrada-container" class="bg-white border border-slate-200 p-6 rounded-3xl shadow-sm space-y-4 flex-grow hidden">
+              <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                <span class="text-emerald-600"><i data-lucide="box" class="w-5 h-5"></i></span>
+                Abastecimiento de Insumo
+              </h3>
+              
+              <form onsubmit="registrarEntradaHandler(event, '${empresaId}', '${gerenteObj.nombre}')" class="space-y-4">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Nombre del Insumo *</label>
+                  <input type="text" id="entrada-nombre" list="list-insumos-empresa" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none transition-all" placeholder="Ej: Cemento Portland Tipo 1, Clavos...">
+                  <datalist id="list-insumos-empresa">
+                    ${inventarios.filter(i=>i.tipo==='Insumo Consumible').map(i=>`<option value="${i.nombreTecnico}">`).join('')}
+                  </datalist>
+                </div>
+
+                <div class="flex space-x-4">
+                  <div class="flex-grow">
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Cantidad a Ingresar *</label>
+                    <input type="number" id="entrada-qty" min="0.1" step="any" required class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none" placeholder="Ej: 50">
+                  </div>
+                  <div class="w-1/3">
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Unidad *</label>
+                    <select id="entrada-unidad" class="w-full bg-white border border-slate-350 rounded-xl px-3 py-3.5 text-slate-700 text-xs focus:border-primary outline-none">
+                      <option value="sacos">Sacos</option>
+                      <option value="unidades">Unidades</option>
+                      <option value="kg">Kg</option>
+                      <option value="m3">m³</option>
+                      <option value="litros">Litros</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">Nota / Proveedor</label>
+                  <input type="text" id="entrada-proveedor" class="w-full bg-white border border-slate-350 rounded-xl px-4 py-3 text-slate-800 text-sm focus:border-primary outline-none" placeholder="Ej: Argos S.A. - Remisión #2502">
+                </div>
+
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-sm active:scale-[0.98] flex justify-center items-center gap-2 mt-4 text-xs tracking-wider uppercase">
+                  <span>Registrar Entrada</span>
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                </button>
+              </form>
+            </div>
+
+          </div>
+
+          <!-- Lado Derecho: Timeline / Historial de Movimientos -->
+          <div class="xl:col-span-2 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col">
+            <h3 class="text-base font-extrabold text-slate-900 mb-5 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <span class="p-2 bg-primary/10 text-primary rounded-xl"><i data-lucide="clock" class="w-4 h-4"></i></span>
+              Log de Obra (Historial de Movimientos)
+            </h3>
+            
+            <div class="flex-grow space-y-6 relative overflow-y-auto max-h-[600px] custom-scroll pr-2 pl-4 py-2 border-l border-slate-200">
+              
+              <!-- Si hay eventos en cola offline, listarlos al inicio como pendientes -->
+              ${AppState.offlineQueue.filter(t => t.empresaId === empresaId).map(evt => `
+                <div class="relative bg-accent/5 border border-accent/25 p-4 rounded-2xl animate-pulse">
+                  <div class="absolute -left-[23px] top-[18px] w-2.5 h-2.5 rounded-full bg-accent border-4 border-white"></div>
+                  <div class="flex justify-between items-start gap-4">
+                    <div>
+                      <span class="text-[9px] font-bold uppercase tracking-wider text-accent-dark bg-accent/15 px-2 py-0.5 rounded border border-accent/20">Offline Pendiente</span>
+                      <h4 class="font-extrabold text-sm text-slate-900 mt-1">${evt.tipoEvento === 'Consumo' ? 'Despacho' : 'Ingreso'}: ${evt.activoNombre}</h4>
+                      <p class="text-xs text-slate-600 mt-1">Cant: <strong class="text-slate-900 font-bold">${evt.cantidad} ${evt.unidad}</strong> ${evt.proyectoDestino ? `para ${evt.proyectoDestino}` : ''}</p>
+                      <p class="text-[10px] text-slate-500 mt-1.5 italic font-medium">"${evt.desafioTecnico}"</p>
+                    </div>
+                    <span class="text-[10px] text-slate-450 font-bold">${new Date(evt.fecha).toLocaleTimeString()}</span>
+                  </div>
+                </div>
+              `).join('')}
+
+              ${timelineLocal.length === 0 && AppState.offlineQueue.filter(t=>t.empresaId===empresaId).length === 0 ? `
+                <p class="text-slate-400 text-xs text-center py-12">No hay movimientos reportados para esta empresa.</p>
+              ` : timelineLocal.map(evt => {
+                const isConsumo = evt.tipoEvento === 'Consumo';
+                const isIngreso = evt.tipoEvento === 'Ingreso';
+                let iconColor = 'bg-primary';
+                let icon = 'arrow-right-left';
+                let borderColor = 'border-slate-200';
+
+                if (isConsumo) {
+                  iconColor = 'bg-accent';
+                  icon = 'package-search';
+                  borderColor = 'border-slate-200';
+                } else if (isIngreso) {
+                  iconColor = 'bg-emerald-500';
+                  icon = 'box';
+                  borderColor = 'border-slate-200';
+                }
+
+                return `
+                  <div class="relative bg-slate-50 border ${borderColor} p-4 rounded-2xl hover:border-slate-350 transition-all shadow-sm">
+                    <!-- Icono en el eje vertical -->
+                    <div class="absolute -left-[23px] top-[22px] w-2.5 h-2.5 rounded-full ${isConsumo ? 'bg-accent' : isIngreso ? 'bg-emerald-500' : 'bg-primary'} border-4 border-white shadow-sm"></div>
+                    
+                    <div class="flex justify-between items-start gap-4">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="text-[9px] font-bold uppercase tracking-wider ${isConsumo ? 'bg-accent/15 text-accent-dark' : 'bg-emerald-50 text-emerald-700'} px-2 py-0.5 rounded">
+                            ${evt.tipoEvento}
+                          </span>
+                          <span class="text-[10px] text-slate-500 font-bold">Operado por: ${evt.usuarioOperador}</span>
+                        </div>
+                        <h4 class="font-extrabold text-sm text-slate-900 mt-1.5">${evt.activoNombre}</h4>
+                        
+                        ${isConsumo ? `
+                          <p class="text-xs text-slate-650 mt-1">Despachado: <strong class="text-slate-900">${evt.cantidad} ${evt.unidad}</strong> para el proyecto <strong class="text-slate-800">${evt.proyectoDestino}</strong></p>
+                        ` : `
+                          <p class="text-xs text-slate-650 mt-1">Abastecido: <strong class="text-slate-900">${evt.cantidad} ${evt.unidad}</strong></p>
+                        `}
+                        
+                        ${evt.desafioTecnico ? `
+                          <div class="mt-2 bg-white p-2.5 rounded-xl border border-slate-200 text-[11px] text-slate-600 italic border-l-2 ${isConsumo ? 'border-l-accent' : 'border-l-emerald-500'}">
+                            "${evt.desafioTecnico}"
+                          </div>
+                        ` : ''}
+                      </div>
+                      <span class="text-[10px] text-slate-450 font-bold shrink-0">
+                        ${new Date(evt.fecha).toLocaleDateString('es-ES', {month: 'short', day: 'numeric'})} ${new Date(evt.fecha).toLocaleTimeString('es-ES', {hour: '2-digit', minute:'2-digit'})}
+                      </span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+        function setSubTabOperacion(opt) {
+      const containerSalida = document.getElementById('form-salida-container');
+      const containerEntrada = document.getElementById('form-entrada-container');
+      const btnSalida = document.getElementById('btn-subtab-salida');
+      const btnEntrada = document.getElementById('btn-subtab-entrada');
+      
+      if (opt === 'salida') {
+        containerSalida.classList.remove('hidden');
+        containerEntrada.classList.add('hidden');
+        btnSalida.className = "flex-1 py-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 bg-industrial-blue text-white shadow";
+        btnEntrada.className = "flex-1 py-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200";
+      } else {
+        containerSalida.classList.add('hidden');
+        containerEntrada.classList.remove('hidden');
+        btnSalida.className = "flex-1 py-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200";
+        btnEntrada.className = "flex-1 py-3 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 bg-emerald-600 text-white shadow";
+      }
+      lucide.createIcons();
+    }
+
+    function onSalidaRecursoChange(val, empresaId) {
+      const qtyContainer = document.getElementById('salida-qty-container');
+      const qtyLabel = document.getElementById('salida-qty-label');
+      const qtyInput = document.getElementById('salida-qty');
+      const select = document.getElementById('salida-recurso');
+      const btnText = document.getElementById('btn-salida-text');
+
+      if (!val) {
+        qtyContainer.classList.add('hidden');
+        qtyInput.required = false;
+        return;
+      }
+
+      const option = select.options[select.selectedIndex];
+      const tipo = option.getAttribute('data-tipo');
+
+      if (tipo === 'insumo') {
+        qtyContainer.classList.remove('hidden');
+        qtyInput.required = true;
+        const item = AppState.inventarios.find(i => i.id === val);
+        if (item) {
+          qtyLabel.textContent = `Cantidad a Retirar (${item.unidad}) *`;
+          qtyInput.max = item.cantidadActual;
+          qtyInput.placeholder = `Máximo disponible: ${item.cantidadActual}`;
+        }
+        btnText.textContent = "Reportar Salida de Insumo";
+      } else {
+        qtyContainer.classList.add('hidden');
+        qtyInput.required = false;
+        qtyInput.value = '';
+        btnText.textContent = "Desplegar Equipo Activo Fijo";
+      }
+    }
+
+    function registrarSalidaHandler(e, empresaId, gerenteNombre) {
+      e.preventDefault();
+      const activoId = document.getElementById('salida-recurso').value;
+      const qtyInput = document.getElementById('salida-qty');
+      const proyectoDestino = document.getElementById('salida-proyecto').value;
+      const nota = document.getElementById('salida-nota').value.trim();
+
+      if (!activoId || !proyectoDestino || !nota) {
+        showToast("Complete todos los campos requeridos.", "error");
+        return;
+      }
+
+      const activo = AppState.inventarios.find(i => i.id === activoId);
+      if (!activo) return;
+
+      let cantidad = 1;
+      let unidad = 'unidad';
+
+      if (activo.tipo === 'Insumo Consumible') {
+        cantidad = parseFloat(qtyInput.value);
+        if (isNaN(cantidad) || cantidad <= 0) {
+          showToast("Digite una cantidad válida superior a 0.", "error");
+          return;
+        }
+        if (cantidad > activo.cantidadActual) {
+          showToast(`La cantidad ingresada supera el stock disponible (${activo.cantidadActual} ${activo.unidad}).`, "error");
+          return;
+        }
+        unidad = activo.unidad;
+      }
+
+      const operacion = {
+        id: `TL-O-${Date.now()}`,
+        fecha: new Date().toISOString(),
+        tipoEvento: 'Consumo',
+        activoId,
+        activoNombre: activo.nombreTecnico,
+        proyectoDestino,
+        cantidad,
+        unidad,
+        usuarioOperador: AppState.currentUser ? AppState.currentUser.nombre : gerenteNombre,
+        desafioTecnico: nota,
+        empresaId
+      };
+
+      // Si está en línea, descontar del stock local en tiempo real y subir al timeline
+      if (AppState.isOnline) {
+        if (activo.tipo === 'Insumo Consumible') {
+          activo.cantidadActual = parseFloat((activo.cantidadActual - cantidad).toFixed(2));
+        } else {
+          // Si es Activo Fijo, mover su estado a "En Obra" y registrar su nueva ubicación
+          activo.estado = 'En Obra';
+          activo.ubicacion = `Obra: ${proyectoDestino}`;
+        }
+        AppState.timeline.unshift(operacion);
+        showToast(`Salida del recurso "${activo.nombreTecnico}" reportada y subida en tiempo real.`, "success");
+      } else {
+        // Modo offline: almacenar en la cola y descontar temporalmente
+        if (activo.tipo === 'Insumo Consumible') {
+          activo.cantidadActual = parseFloat((activo.cantidadActual - cantidad).toFixed(2));
+        } else {
+          activo.estado = 'En Obra';
+          activo.ubicacion = `Obra: ${proyectoDestino}`;
+        }
+        AppState.offlineQueue.push(operacion);
+        showToast(`Operación guardada localmente en la cola offline.`, "warning");
+      }
+
+      saveState();
+      renderApp();
+    }
+
+    function registrarEntradaHandler(e, empresaId, gerenteNombre) {
+      e.preventDefault();
+      const nombre = document.getElementById('entrada-nombre').value.trim();
+      const qty = parseFloat(document.getElementById('entrada-qty').value);
+      const unidad = document.getElementById('entrada-unidad').value;
+      const proveedor = document.getElementById('entrada-proveedor').value.trim();
+
+      if (!nombre || isNaN(qty) || qty <= 0) {
+        showToast("Complete los campos de forma correcta.", "error");
+        return;
+      }
+
+      // Buscar si el insumo ya existe en inventario
+      let activo = AppState.inventarios.find(i => i.empresaId === empresaId && i.tipo === 'Insumo Consumible' && i.nombreTecnico.toLowerCase() === nombre.toLowerCase());
+      let activoId = '';
+
+      if (activo) {
+        activoId = activo.id;
+      } else {
+        // Crear un nuevo registro de insumo consumible en el catálogo
+        activoId = `INV-NEW-${Date.now()}`;
+        activo = {
+          id: activoId,
+          tipo: 'Insumo Consumible',
+          nombreTecnico: nombre,
+          ubicacion: 'Bodega Principal',
+          estado: 'Bodega',
+          imagen: 'https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=300&q=80',
+          frenteDeObra: 'Centro',
+          cantidadActual: 0,
+          cantidadMaxima: Math.ceil(qty + 200),
+          unidad,
+          empresaId
+        };
+        AppState.inventarios.push(activo);
+      }
+
+      const operacion = {
+        id: `TL-O-${Date.now()}`,
+        fecha: new Date().toISOString(),
+        tipoEvento: 'Ingreso',
+        activoId,
+        activoNombre: activo.nombreTecnico,
+        proyectoDestino: '',
+        cantidad: qty,
+        unidad: activo.unidad,
+        usuarioOperador: AppState.currentUser ? AppState.currentUser.nombre : gerenteNombre,
+        desafioTecnico: proveedor ? `Recepción: ${proveedor}` : 'Abastecimiento de stock en Bodega',
+        empresaId
+      };
+
+      if (AppState.isOnline) {
+        activo.cantidadActual = parseFloat((activo.cantidadActual + qty).toFixed(2));
+        if (activo.cantidadActual > activo.cantidadMaxima) {
+          activo.cantidadMaxima = Math.ceil(activo.cantidadActual + 100);
+        }
+        AppState.timeline.unshift(operacion);
+        showToast(`Abastecimiento del recurso "${activo.nombreTecnico}" registrado en tiempo real.`, "success");
+      } else {
+        activo.cantidadActual = parseFloat((activo.cantidadActual + qty).toFixed(2));
+        AppState.offlineQueue.push(operacion);
+        showToast(`Abastecimiento guardado localmente en la cola offline.`, "warning");
+      }
+
+      saveState();
+      renderApp();
+    }
+
+
+    // ==============================================================================
+    // CICLO DE INICIO Y EJECUCIÓN
+    // ==============================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // 1. Cargar el estado
+      loadState();
+      
+      // 2. Poblar selectores de prueba
+      populateEmpresasSelector();
+      if (AppState.empresas.length > 0 && !AppState.currentEmpresaId) {
+        AppState.currentEmpresaId = AppState.empresas[0].id;
+      }
+      populateGerenteSelector();
+
+      // 3. Revisar estado inicial de empresa
+      checkActiveCompanyStatus();
+
+      // 4. Renderizar aplicación
+      renderApp();
+    });
+  </script>
+</body>
+</html>
